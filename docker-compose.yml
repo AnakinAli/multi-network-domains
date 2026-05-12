@@ -1,3 +1,17 @@
+x-api-1-build: &api_1_build
+  context: ./apps/api-1
+  dockerfile: Dockerfile
+  args:
+    HOST_UID: ${HOST_UID:-1000}
+    HOST_GID: ${HOST_GID:-1000}
+
+x-api-2-build: &api_2_build
+  context: ./apps/api-2
+  dockerfile: Dockerfile
+  args:
+    HOST_UID: ${HOST_UID:-1000}
+    HOST_GID: ${HOST_GID:-1000}
+
 services:
   mysql:
     image: mysql:8.4
@@ -41,6 +55,27 @@ services:
     networks:
       - main
 
+  api-1-mysql-test:
+    image: mysql:8.4
+    container_name: api-1-mysql-test
+    environment:
+      MYSQL_DATABASE: ${API_1_MYSQL_TEST_DATABASE:-network_1_test}
+      MYSQL_USER: ${API_1_MYSQL_TEST_USER:-network_1_test}
+      MYSQL_PASSWORD: ${API_1_MYSQL_TEST_PASSWORD:-network_1_test}
+      MYSQL_ROOT_PASSWORD: ${API_1_MYSQL_TEST_ROOT_PASSWORD:-root}
+    volumes:
+      - network_1_test_db:/var/lib/mysql
+    ports:
+      - "${API_1_MYSQL_TEST_MACHINE_HOST_PORT:-3310}:3306"
+    healthcheck:
+      test: [ "CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\"" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - main
+
   api-2-mysql:
     image: mysql:8.4
     container_name: api-2-mysql
@@ -66,9 +101,14 @@ services:
     build:
       context: ./apps/main-web
       dockerfile: Dockerfile
+      args:
+        HOST_UID: ${HOST_UID:-1000}
+        HOST_GID: ${HOST_GID:-1000}
     container_name: main-web
     ports:
       - "${MAIN_WEB_MACHINE_HOST_PORT:-8080}:80"
+    volumes:
+      - ./apps/main-web:/var/www/html
     env_file:
       - ./apps/main-web/.env
     environment:
@@ -91,12 +131,12 @@ services:
         condition: service_healthy
 
   api-1:
-    build:
-      context: ./apps/api-1
-      dockerfile: Dockerfile
+    build: *api_1_build
     container_name: api-1
     ports:
       - "${API_1_MACHINE_HOST_PORT:-8001}:80"
+    volumes:
+      - ./apps/api-1:/var/www/html
     env_file:
       - ./apps/api-1/.env
     environment:
@@ -106,6 +146,7 @@ services:
       DB_DATABASE: ${API_1_MYSQL_DATABASE:-network_1}
       DB_USERNAME: ${API_1_MYSQL_USER:-network_1}
       DB_PASSWORD: ${API_1_MYSQL_PASSWORD:-network_1}
+      SESSION_DRIVER: ${API_1_SESSION_DRIVER:-file}
       XDEBUG_MODE: ${API_1_XDEBUG_MODE:-develop,debug,coverage}
       XDEBUG_CLIENT_HOST: ${API_1_XDEBUG_CLIENT_HOST:-host.docker.internal}
       XDEBUG_CLIENT_PORT: ${API_1_XDEBUG_CLIENT_PORT:-9003}
@@ -123,14 +164,49 @@ services:
     depends_on:
       api-1-mysql:
         condition: service_healthy
+      api-1-mysql-test:
+        condition: service_healthy
+
+  # Same app tree and env as api-1, but the main process runs as HOST_UID:HOST_GID.
+  # `docker compose exec` uses that user when you omit -u, so Artisan/composer
+  # create files on the bind mount with host ownership (IDE-editable).
+  api-1-cli:
+    build: *api_1_build
+    container_name: api-1-cli
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    working_dir: /var/www/html
+    volumes:
+      - ./apps/api-1:/var/www/html
+    env_file:
+      - ./apps/api-1/.env
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: api-1-mysql
+      DB_PORT: "3306"
+      DB_DATABASE: ${API_1_MYSQL_DATABASE:-network_1}
+      DB_USERNAME: ${API_1_MYSQL_USER:-network_1}
+      DB_PASSWORD: ${API_1_MYSQL_PASSWORD:-network_1}
+      SESSION_DRIVER: ${API_1_SESSION_DRIVER:-file}
+      XDEBUG_MODE: ${API_1_XDEBUG_MODE:-develop,debug,coverage}
+      XDEBUG_CLIENT_HOST: ${API_1_XDEBUG_CLIENT_HOST:-host.docker.internal}
+      XDEBUG_CLIENT_PORT: ${API_1_XDEBUG_CLIENT_PORT:-9003}
+      XDEBUG_START_WITH_REQUEST: ${API_1_XDEBUG_START_WITH_REQUEST:-trigger}
+    entrypoint: ["sleep", "infinity"]
+    networks:
+      - main
+    depends_on:
+      api-1-mysql:
+        condition: service_healthy
+      api-1-mysql-test:
+        condition: service_healthy
 
   api-2:
-    build:
-      context: ./apps/api-2
-      dockerfile: Dockerfile
+    build: *api_2_build
     container_name: api-2
     ports:
       - "${API_2_MACHINE_HOST_PORT:-8002}:80"
+    volumes:
+      - ./apps/api-2:/var/www/html
     env_file:
       - ./apps/api-2/.env
     environment:
@@ -152,9 +228,33 @@ services:
       api-2-mysql:
         condition: service_healthy
 
+  api-2-cli:
+    build: *api_2_build
+    container_name: api-2-cli
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    working_dir: /var/www/html
+    volumes:
+      - ./apps/api-2:/var/www/html
+    env_file:
+      - ./apps/api-2/.env
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: api-2-mysql
+      DB_PORT: "3306"
+      DB_DATABASE: ${API_2_MYSQL_DATABASE:-network_2}
+      DB_USERNAME: ${API_2_MYSQL_USER:-network_2}
+      DB_PASSWORD: ${API_2_MYSQL_PASSWORD:-network_2}
+    entrypoint: ["sleep", "infinity"]
+    networks:
+      - main
+    depends_on:
+      api-2-mysql:
+        condition: service_healthy
+
 volumes:
   mysql_data:
   network_1_db:
+  network_1_test_db:
   network_2_db:
 
 networks:

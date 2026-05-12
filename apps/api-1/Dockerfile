@@ -53,11 +53,21 @@ ENV XDEBUG_MODE=develop,debug,coverage \
 
 WORKDIR /var/www/html
 
-COPY . .
+ARG HOST_UID=1000
+ARG HOST_GID=1000
+RUN groupmod -o -g "${HOST_GID}" www-data \
+    && usermod -o -u "${HOST_UID}" -g www-data www-data
+
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint
+RUN chmod +x /usr/local/bin/docker-entrypoint
+
+COPY --chown=www-data:www-data . .
 
 RUN chown -R www-data:www-data storage bootstrap/cache \
-    && composer install --no-interaction --prefer-dist --optimize-autoloader
+    && composer install --no-interaction --prefer-dist --optimize-autoloader \
+    && chown -R www-data:www-data /var/www/html
 
 EXPOSE 80
 
+ENTRYPOINT ["docker-entrypoint"]
 CMD ["apache2-foreground"]

@@ -58,6 +58,9 @@ ARG HOST_GID=1000
 RUN groupmod -o -g "${HOST_GID}" www-data \
     && usermod -o -u "${HOST_UID}" -g www-data www-data
 
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint
+RUN chmod +x /usr/local/bin/docker-entrypoint
+
 COPY --chown=www-data:www-data . .
 
 RUN chown -R www-data:www-data storage bootstrap/cache \
@@ -66,4 +69,5 @@ RUN chown -R www-data:www-data storage bootstrap/cache \
 
 EXPOSE 80
 
+ENTRYPOINT ["docker-entrypoint"]
 CMD ["apache2-foreground"]

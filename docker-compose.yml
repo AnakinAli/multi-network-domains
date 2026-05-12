@@ -137,6 +137,7 @@ services:
       DB_DATABASE: ${API_1_MYSQL_DATABASE:-network_1}
       DB_USERNAME: ${API_1_MYSQL_USER:-network_1}
       DB_PASSWORD: ${API_1_MYSQL_PASSWORD:-network_1}
+      SESSION_DRIVER: ${API_1_SESSION_DRIVER:-file}
       XDEBUG_MODE: ${API_1_XDEBUG_MODE:-develop,debug,coverage}
       XDEBUG_CLIENT_HOST: ${API_1_XDEBUG_CLIENT_HOST:-host.docker.internal}
       XDEBUG_CLIENT_PORT: ${API_1_XDEBUG_CLIENT_PORT:-9003}

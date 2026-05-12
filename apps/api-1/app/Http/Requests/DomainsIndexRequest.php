@@ -9,8 +9,9 @@ class DomainsIndexRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'per_page' => ['integer','min:1', 'max:100'],
-            'page' => ['integer','min:1', 'max:100'],
+            'search' => ['nullable', 'string', 'max:255'],
+            'per_page' => ['integer', 'min:1', 'max:100'],
+            'page' => ['integer', 'min:1'],
         ];
     }
 }

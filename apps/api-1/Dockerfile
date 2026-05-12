@@ -21,6 +21,15 @@ RUN docker-php-ext-configure intl \
     pdo_mysql \
     zip
 
+RUN pecl install xdebug \
+    && docker-php-ext-enable xdebug \
+    && printf '%s\n' \
+    'xdebug.mode=${XDEBUG_MODE}' \
+    'xdebug.client_host=${XDEBUG_CLIENT_HOST}' \
+    'xdebug.client_port=${XDEBUG_CLIENT_PORT}' \
+    'xdebug.start_with_request=${XDEBUG_START_WITH_REQUEST}' \
+    >> /usr/local/etc/php/conf.d/docker-php-ext-xdebug.ini
+
 RUN a2enmod headers rewrite
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
@@ -36,6 +45,11 @@ RUN printf '%s\n' \
     '    CustomLog ${APACHE_LOG_DIR}/access.log combined' \
     '</VirtualHost>' \
     > /etc/apache2/sites-available/000-default.conf
+
+ENV XDEBUG_MODE=develop,debug,coverage \
+    XDEBUG_CLIENT_HOST=host.docker.internal \
+    XDEBUG_CLIENT_PORT=9003 \
+    XDEBUG_START_WITH_REQUEST=trigger
 
 WORKDIR /var/www/html
 

@@ -11,6 +11,7 @@ class SearchDomainsAction
     public function handle(array $data): LengthAwarePaginator
     {
         return Domain::query()
+            ->with('content')
             ->when($data['search'] ?? null, function (Builder $query, string $search) {
                 $query->where('domain', 'like', "%{$search}%");
             })

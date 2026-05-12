@@ -7,6 +7,9 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (app()->environment() === 'testing') {
+            return;
+        }
         $sql = file_get_contents(database_path('sql/network_1.sql'));
 
         preg_match('/INSERT INTO `domains`.*?;/s', $sql, $matches);

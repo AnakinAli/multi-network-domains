@@ -3,7 +3,7 @@
 namespace App\Http\Actions;
 
 use App\Models\Domain;
-use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class SearchDomainsAction

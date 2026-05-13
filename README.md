@@ -31,10 +31,49 @@ MySQL is exposed on host port `3307` by default. Network databases are exposed o
 
 ## Setup
 
+Run the setup script:
+
+```bash
+./setup.sh
+```
+
+The script copies missing `.env` files, starts Docker, installs Composer dependencies inside the CLI containers, builds the Main Web frontend assets, and runs migrations for all apps.
+
+Manual setup steps are listed below if you prefer to run them one by one.
+
+Copy the root environment file:
+
+```bash
+cp .env.example .env
+```
+
+Copy each application environment file:
+
+```bash
+cp apps/api-1/.env.example apps/api-1/.env
+cp apps/api-2/.env.example apps/api-2/.env
+cp apps/main-web/.env.example apps/main-web/.env
+```
+
 Start the full stack:
 
 ```bash
 docker compose up -d --build
+```
+
+Install Composer dependencies inside the CLI containers:
+
+```bash
+docker compose exec -T api-1-cli composer install
+docker compose exec -T api-2-cli composer install
+docker compose exec -T main-web-cli composer install
+```
+
+Install and build the Main Web frontend assets:
+
+```bash
+docker compose exec -T main-web-cli npm install
+docker compose exec -T main-web-cli npm run build
 ```
 
 Run migrations:
@@ -45,7 +84,7 @@ docker compose exec -T api-1 php artisan migrate:fresh --force
 docker compose exec -T api-2 php artisan migrate:fresh --force
 ```
 
-Build UI assets if needed:
+Rebuild UI assets later if needed:
 
 ```bash
 docker compose exec -T main-web-cli npm run build
@@ -107,4 +146,3 @@ Rebuild from scratch:
 ```bash
 docker compose up -d --build
 ```
-

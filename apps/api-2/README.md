@@ -81,6 +81,18 @@ The `domain_contents` table stores content separately from the `domains` table.
 
 ## Docker
 
+From the repository root, copy the app environment file:
+
+```bash
+cp apps/api-2/.env.example apps/api-2/.env
+```
+
+Install Composer dependencies inside the API 2 CLI container:
+
+```bash
+docker compose exec -T api-2-cli composer install
+```
+
 Run migrations:
 
 ```bash
@@ -92,4 +104,3 @@ Run tests:
 ```bash
 docker compose exec -T api-2-cli php artisan test --colors=never
 ```
-

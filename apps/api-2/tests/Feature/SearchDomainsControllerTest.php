@@ -5,7 +5,7 @@ use App\Models\DomainContent;
 
 it('validates the search query parameter', function (array $parameters, string $invalidField) {
     // Act
-    $response = $this->getJson(route('api.domains.index', $parameters));
+    $response = $this->getJson(route('api.domains.index', $parameters), $this->masterApiHeaders());
 
     // Assert
     $response->assertUnprocessable()
@@ -23,7 +23,7 @@ it('validates the search query parameter', function (array $parameters, string $
 
 it('validates the per_page query parameter', function (array $parameters) {
     // Act
-    $response = $this->getJson(route('api.domains.index', $parameters));
+    $response = $this->getJson(route('api.domains.index', $parameters), $this->masterApiHeaders());
 
     // Assert
     $response->assertUnprocessable()
@@ -36,7 +36,7 @@ it('validates the per_page query parameter', function (array $parameters) {
 
 it('validates the page query parameter', function (array $parameters) {
     // Act
-    $response = $this->getJson(route('api.domains.index', $parameters));
+    $response = $this->getJson(route('api.domains.index', $parameters), $this->masterApiHeaders());
 
     // Assert
     $response->assertUnprocessable()
@@ -72,7 +72,7 @@ it('returns the paginated domains structure without content', function () {
     $response = $this->getJson(route('api.domains.index', [
         'per_page' => 10,
         'page' => 1,
-    ]));
+    ]), $this->masterApiHeaders());
 
     // Assert
     $response->assertSuccessful()
@@ -150,7 +150,7 @@ it('returns the domain content structure when content exists', function () {
         'search' => 'content-example',
         'per_page' => 10,
         'page' => 1,
-    ]));
+    ]), $this->masterApiHeaders());
 
     // Assert
     $response->assertSuccessful()

@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'master' => [
+        'token' => env('MASTER_TOKEN'),
+    ],
+
 ];

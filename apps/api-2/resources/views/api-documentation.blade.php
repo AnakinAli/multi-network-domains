@@ -24,6 +24,9 @@
     <h1>HTTP API reference</h1>
     <p class="muted">JSON APIs are under the <code>/api</code> prefix. This page is the web route fallback for any other path.</p>
 
+    <h2>Service authentication</h2>
+    <p>Every request under <code>/api</code> must include an HTTP header named <code>Master</code> whose value matches the shared secret configured in the service environment (the exact value is not documented here). Omitting the header or sending the wrong value returns <code>403 Forbidden</code>.</p>
+
     <h2><span class="method get">GET</span> <code>/api/domains</code></h2>
     <p>Paginated list of domains, optionally filtered by domain name. Query parameters (validated by <code>DomainsIndexRequest</code>):</p>
     <table>

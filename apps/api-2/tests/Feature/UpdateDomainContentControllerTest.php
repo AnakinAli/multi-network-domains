@@ -4,7 +4,7 @@ use App\Models\Domain;
 
 it('validates the updated_by field', function (array $payload) {
     // Act
-    $response = $this->putJson(route('api.domains.content.update'), $payload);
+    $response = $this->putJson(route('api.domains.content.update'), $payload, $this->masterApiHeaders());
 
     // Assert
     $response->assertUnprocessable()
@@ -35,7 +35,7 @@ it('validates the updated_by field', function (array $payload) {
 
 it('validates the items field', function (array $payload) {
     // Act
-    $response = $this->putJson(route('api.domains.content.update'), $payload);
+    $response = $this->putJson(route('api.domains.content.update'), $payload, $this->masterApiHeaders());
 
     // Assert
     $response->assertUnprocessable()
@@ -62,7 +62,7 @@ it('validates the items field', function (array $payload) {
 
 it('validates nested item fields', function (array $payload, string $invalidField) {
     // Act
-    $response = $this->putJson(route('api.domains.content.update'), $payload);
+    $response = $this->putJson(route('api.domains.content.update'), $payload, $this->masterApiHeaders());
 
     // Assert
     $response->assertUnprocessable()
@@ -165,7 +165,7 @@ it('returns the bulk update summary when the request is valid', function () {
     ];
 
     // Act
-    $response = $this->putJson(route('api.domains.content.update'), $payload);
+    $response = $this->putJson(route('api.domains.content.update'), $payload, $this->masterApiHeaders());
 
     // Assert
     $response->assertSuccessful()

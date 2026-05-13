@@ -30,10 +30,7 @@ abstract class AbstractNetworkGateway implements NetworkGatewayInterface
 
     abstract protected function networkKey(): string;
 
-    /**
-     * @return array<string, mixed>
-     */
-    public function getDomains(?string $search, int $perPage, int $page): array
+    public function registerDomainsPool(Pool $pool, string $poolKey, ?string $search, int $perPage, int $page): void
     {
         $query = array_filter([
             'search' => $search,
@@ -41,11 +38,31 @@ abstract class AbstractNetworkGateway implements NetworkGatewayInterface
             'page' => $page,
         ], fn (mixed $value): bool => $value !== null && $value !== '');
 
-        $response = $this->http()
-            ->get('/api/domains', $query);
+        $pool->as($poolKey)
+            ->withHeaders([
+                'Master' => $this->masterToken,
+            ])
+            ->acceptJson()
+            ->timeout(self::TIMEOUT_SECONDS)
+            ->retry(self::RETRY_TIMES, self::RETRY_SLEEP_MS)
+            ->get($this->baseUrl.'/api/domains', $query);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getDomain(int $domainId): array
+    {
+        $response = Http::withHeaders([
+            'Master' => $this->masterToken,
+        ])
+            ->acceptJson()
+            ->timeout(self::TIMEOUT_SECONDS)
+            ->retry(self::RETRY_TIMES, self::RETRY_SLEEP_MS)
+            ->get($this->baseUrl.'/api/domains/'.$domainId);
 
         /** @var array<string, mixed> */
-        return $response->json();
+        return $response->throw()->json();
     }
 
     /**

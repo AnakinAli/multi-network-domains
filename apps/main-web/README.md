@@ -1,58 +1,87 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Main Web
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Laravel UI application for managing domains across API 1 and API 2.
 
-## About Laravel
+## Purpose
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Main Web provides:
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- User registration
+- Login
+- Logout
+- Authenticated domains dashboard
+- Domain list from both networks
+- Bulk content update across both networks
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Default URL:
 
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```text
+http://localhost:8080
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Default database:
 
-## Contributing
+```text
+main_web
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Network APIs
 
-## Code of Conduct
+The app reads network configuration from `config/services.php`:
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+- `NETWORKS_API_1_BASE_URL`
+- `NETWORKS_API_1_MASTER_TOKEN`
+- `NETWORKS_API_2_BASE_URL`
+- `NETWORKS_API_2_MASTER_TOKEN`
 
-## Security Vulnerabilities
+In Docker, API 1 and API 2 are reached through the compose network.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Routes
 
-## License
+Important UI routes:
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- `GET /register`
+- `POST /register`
+- `GET /login`
+- `POST /login`
+- `POST /logout`
+- `GET /dashboard/domains`
+
+Important AJAX routes:
+
+- `GET /ajax/domains`
+- `GET /ajax/domains/overview`
+- `POST /ajax/domains/bulk-content/preview`
+- `POST /ajax/domains/bulk-content`
+
+## Bulk Content Update
+
+Users can select domains from either network and submit one UI request. The app groups selected composite IDs by network:
+
+- `api_1:{domain_id}`
+- `api_2:{domain_id}`
+
+It then sends the relevant items to each backend API. If any API reports that the same user already wrote content for a domain, the UI returns a validation-style failure for those domains.
+
+## Docker
+
+Run migrations:
+
+```bash
+docker compose exec -T main-web-cli php artisan migrate --force
+```
+
+Build assets:
+
+```bash
+docker compose exec -T main-web-cli npm run build
+```
+
+Run tests:
+
+```bash
+docker compose exec -T main-web-cli php artisan test --colors=never
+```
+
+The main-web suite includes browser tests for the domains dashboard.
+

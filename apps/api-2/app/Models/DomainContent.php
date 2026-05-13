@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class DomainContent extends Model
 {
@@ -26,10 +25,5 @@ class DomainContent extends Model
             'domain_id' => 'integer',
             'last_written_by_user_id' => 'integer',
         ];
-    }
-
-    public function domain(): BelongsTo
-    {
-        return $this->belongsTo(Domain::class);
     }
 }

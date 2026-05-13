@@ -16,7 +16,8 @@ function emptyDomainRow(int $id, string $domain): array
         'a_record' => null,
         'created_at' => '2026-01-01T00:00:00.000000Z',
         'updated_at' => '2026-01-01T00:00:00.000000Z',
-        'content' => null,
+        'has_content' => false,
+        'last_written_by_user_id' => null,
     ];
 }
 

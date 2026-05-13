@@ -21,9 +21,10 @@
             @js($pageInitial),
             @js(__('No domains are loaded for this save. Visit pages or adjust your selection.')),
             @js(__('Could not save content.')),
-            @js(auth()->id())
+            @js(auth()->id()),
+            @js(route('ajax.domains.overview'))
         )"
-        @keydown.escape.window="openMenuRowId = null; if (bulkSaving || overviewSaving) { return; } bulkModalOpen ? closeBulkModal() : closeOverview()"
+        @keydown.escape.window="openMenuRowId = null; if (bulkSaving || overviewSaving || overviewContentLoading) { return; } bulkModalOpen ? closeBulkModal() : closeOverview()"
     >
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
@@ -71,6 +72,7 @@
                                 type="button"
                                 x-show="bulkToolbarButtonVisible"
                                 x-cloak
+                                data-testid="bulk-content-update"
                                 class="inline-flex h-[38px] min-w-0 max-w-full flex-1 items-center justify-center rounded-md border border-transparent bg-indigo-600 px-3 text-center text-sm font-semibold uppercase tracking-widest text-white transition hover:bg-indigo-500 focus:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 sm:flex-initial sm:px-4"
                                 @click="openBulkModal()"
                             >
@@ -91,11 +93,12 @@
                                     <input
                                         x-ref="selectAllCheckbox"
                                         type="checkbox"
+                                        data-testid="domains-select-all"
                                         class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500"
                                         :checked="allSelectableSelected"
                                         x-effect="if ($refs.selectAllCheckbox) { $refs.selectAllCheckbox.indeterminate = someSelectableSelected && ! allSelectableSelected; }"
                                         @change="toggleSelectAll($event)"
-                                        :disabled="selectableRows.length === 0 || loading"
+                                        :disabled="! canSelectAcrossCurrentFilter || loading"
                                     />
                                 </th>
                                 <th scope="col" class="px-3 py-3 font-semibold text-gray-700 sm:px-4">{{ __('Domain') }}</th>
@@ -245,7 +248,7 @@
             style="display: none;"
             x-transition.opacity
         >
-            <div class="fixed inset-0 bg-gray-500 opacity-75 transition-opacity" @click="! overviewSaving && closeOverview()"></div>
+            <div class="fixed inset-0 bg-gray-500 opacity-75 transition-opacity" @click="! overviewSaving && ! overviewContentLoading && closeOverview()"></div>
             <div class="relative mx-auto flex min-h-full items-center justify-center p-4">
                 <div
                     class="w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-xl"
@@ -306,6 +309,9 @@
                                 >
                                     {{ __("You cannot edit this domain's content.") }}
                                 </p>
+                                <p x-show="overviewContentLoading" class="mt-2 text-sm text-gray-600" x-cloak>
+                                    {{ __('Loading content…') }}
+                                </p>
                                 <p x-show="overviewSaveError" x-cloak class="mt-2 rounded-md bg-red-50 px-3 py-2 text-xs text-red-800" x-text="overviewSaveError"></p>
                                 <textarea
                                     id="domains-modal-content"
@@ -313,8 +319,8 @@
                                     autocomplete="off"
                                     x-model="overviewContent"
                                     :readonly="activeRow ? ! activeRow.can_select : true"
-                                    :disabled="overviewSaving"
-                                    :class="activeRow && activeRow.can_select && ! overviewSaving
+                                    :disabled="overviewSaving || overviewContentLoading"
+                                    :class="activeRow && activeRow.can_select && ! overviewSaving && ! overviewContentLoading
                                         ? 'mt-2 w-full resize-y rounded-lg border border-gray-300 bg-white px-3 py-2 font-mono text-xs leading-relaxed text-gray-900 whitespace-pre-wrap break-all focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:opacity-75'
                                         : 'mt-2 w-full resize-y rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 font-mono text-xs leading-relaxed text-gray-900 whitespace-pre-wrap break-all focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500'"
                                 ></textarea>
@@ -325,7 +331,7 @@
                         <button
                             type="button"
                             class="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-widest text-gray-700 shadow-sm hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-                            :disabled="overviewSaving"
+                            :disabled="overviewSaving || overviewContentLoading"
                             @click="closeOverview()"
                         >
                             {{ __('Close') }}
@@ -335,7 +341,7 @@
                             x-show="activeRow && activeRow.can_select"
                             x-cloak
                             class="inline-flex items-center justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-white shadow-sm transition hover:bg-indigo-500 focus:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                            :disabled="overviewSaving"
+                            :disabled="overviewSaving || overviewContentLoading"
                             @click="saveOverviewContent()"
                         >
                             <span x-show="! overviewSaving">{{ __('Save') }}</span>
@@ -395,7 +401,7 @@
                     <div class="border-b border-gray-200 px-6 py-4">
                         <h3 id="domains-bulk-modal-title" class="text-lg font-semibold text-gray-900">
                             {{ __('Domains') }}
-                            (<span class="tabular-nums" x-text="bulkPreviewLoading ? '…' : bulkPreviewDomains.length"></span>)
+                            (<span class="tabular-nums" x-text="previewCountLabel()"></span>)
                         </h3>
                         <p x-show="selectAllActive" x-cloak class="mt-1 text-sm text-gray-600">
                             {{ __('All domains matching your current filters (both networks). Rows you cannot edit are excluded from bulk updates.') }}
@@ -403,22 +409,24 @@
                         <p x-show="! selectAllActive" class="mt-1 text-sm text-gray-600">{{ __('Domains you can edit (remove with ×).') }}</p>
                     </div>
                     <div class="max-h-[70vh] space-y-4 overflow-y-auto px-6 py-4 text-sm text-gray-800">
-                        <p x-show="bulkPreviewLoading" class="text-sm text-gray-600">{{ __('Loading domain list…') }}</p>
-                        <p x-show="bulkPreviewError" x-cloak class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800" x-text="bulkPreviewError"></p>
+                        <p x-show="isPreviewLoading" class="text-sm text-gray-600">
+                            {{ __('Loading domain list…') }}
+                        </p>
+                        <p x-show="previewError" x-cloak class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800" x-text="previewError"></p>
                         <p
-                            x-show="! bulkPreviewLoading && ! bulkPreviewError && bulkPreviewDomains.length === 0"
+                            x-show="! isPreviewLoading && ! previewError && previewTotal === 0"
                             x-cloak
                             class="text-sm text-gray-600"
                         >
                             {{ __('No editable domains are included in this bulk update.') }}
                         </p>
                         <div
-                            x-show="! bulkPreviewLoading && bulkPreviewDomains.length > 0"
+                            x-show="! isPreviewLoading && previewItems.length > 0"
                             x-cloak
                             class="max-h-64 overflow-y-auto rounded-lg border border-gray-200 bg-gray-50 p-3"
                         >
                             <div class="flex flex-wrap gap-2">
-                                <template x-for="(row, idx) in bulkPreviewDomains" :key="'bulk-chip-' + row.id">
+                                <template x-for="(row, idx) in previewItems" :key="'bulk-chip-' + row.id">
                                     <span
                                         class="inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium shadow-sm"
                                         :class="idx % 2 === 0 ? 'border-indigo-200 bg-indigo-100 text-indigo-900' : 'border-slate-300 bg-slate-200 text-slate-900'"
@@ -436,6 +444,17 @@
                                 </template>
                             </div>
                         </div>
+                        <p
+                            x-show="! isPreviewLoading && previewHasMore && previewTotal > 0"
+                            x-cloak
+                            class="text-sm text-gray-600"
+                        >
+                            <span>{{ __('Showing the first') }}</span>
+                            <span class="tabular-nums" x-text="previewLimit"></span>
+                            <span>{{ __('of') }}</span>
+                            <span class="tabular-nums" x-text="previewTotal"></span>
+                            <span>{{ __('domains.') }}</span>
+                        </p>
                         <div class="min-w-0">
                             <label for="domains-bulk-modal-content" class="block font-bold text-gray-900">{{ __('Content:') }}</label>
                             <textarea
@@ -443,7 +462,7 @@
                                 x-model="bulkContent"
                                 rows="14"
                                 autocomplete="off"
-                                :disabled="bulkSaving || bulkPreviewLoading"
+                                :disabled="bulkSaving || isPreviewLoading"
                                 class="mt-2 w-full resize-y rounded-lg border border-gray-300 bg-white px-3 py-2 font-mono text-xs leading-relaxed text-gray-900 whitespace-pre-wrap break-all focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:opacity-75"
                             ></textarea>
                         </div>
@@ -461,7 +480,7 @@
                         <button
                             type="button"
                             class="inline-flex items-center justify-center rounded-md border border-transparent bg-indigo-600 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-white shadow-sm transition hover:bg-indigo-500 focus:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                            :disabled="bulkSaving || bulkPreviewLoading || bulkPreviewError || bulkPreviewDomains.length === 0"
+                            :disabled="bulkSaving || isPreviewLoading || previewError || previewTotal === 0"
                             @click="saveBulkContent()"
                         >
                             {{ __('Save') }}

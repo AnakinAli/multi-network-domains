@@ -65,13 +65,32 @@ It then sends the relevant items to each backend API. If any API reports that th
 
 ## Docker
 
+From the repository root, copy the app environment file:
+
+```bash
+cp apps/main-web/.env.example apps/main-web/.env
+```
+
+Install Composer dependencies inside the Main Web CLI container:
+
+```bash
+docker compose exec -T main-web-cli composer install
+```
+
+Install and build frontend assets:
+
+```bash
+docker compose exec -T main-web-cli npm install
+docker compose exec -T main-web-cli npm run build
+```
+
 Run migrations:
 
 ```bash
 docker compose exec -T main-web-cli php artisan migrate --force
 ```
 
-Build assets:
+Rebuild assets later if needed:
 
 ```bash
 docker compose exec -T main-web-cli npm run build
@@ -84,4 +103,3 @@ docker compose exec -T main-web-cli php artisan test --colors=never
 ```
 
 The main-web suite includes browser tests for the domains dashboard.
-

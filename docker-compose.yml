@@ -310,12 +310,18 @@ services:
       DB_USERNAME: ${API_2_MYSQL_USER:-network_2}
       DB_PASSWORD: ${API_2_MYSQL_PASSWORD:-network_2}
       SESSION_DRIVER: ${API_2_SESSION_DRIVER:-file}
+      XDEBUG_MODE: ${API_2_XDEBUG_MODE:-develop,debug,coverage}
+      XDEBUG_CLIENT_HOST: ${API_2_XDEBUG_CLIENT_HOST:-host.docker.internal}
+      XDEBUG_CLIENT_PORT: ${API_2_XDEBUG_CLIENT_PORT:-9003}
+      XDEBUG_START_WITH_REQUEST: ${API_2_XDEBUG_START_WITH_REQUEST:-trigger}
     healthcheck:
       test: [ "CMD-SHELL", "curl -f http://localhost/up || exit 1" ]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 40s
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - main
     depends_on:
@@ -341,7 +347,13 @@ services:
       DB_USERNAME: ${API_2_MYSQL_USER:-network_2}
       DB_PASSWORD: ${API_2_MYSQL_PASSWORD:-network_2}
       SESSION_DRIVER: ${API_2_SESSION_DRIVER:-file}
+      XDEBUG_MODE: ${API_2_XDEBUG_MODE:-develop,debug,coverage}
+      XDEBUG_CLIENT_HOST: ${API_2_XDEBUG_CLIENT_HOST:-host.docker.internal}
+      XDEBUG_CLIENT_PORT: ${API_2_XDEBUG_CLIENT_PORT:-9003}
+      XDEBUG_START_WITH_REQUEST: ${API_2_XDEBUG_START_WITH_REQUEST:-trigger}
     entrypoint: ["sleep", "infinity"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - main
     depends_on:

@@ -12,7 +12,7 @@ class DomainContentResource extends JsonResource
         return [
             'id' => $this->id,
             'domain_id' => $this->domain_id,
-            'created_by_main_user_id' => $this->created_by_main_user_id,
+            'last_written_by_user_id' => $this->last_written_by_user_id,
             'content' => $this->content,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,

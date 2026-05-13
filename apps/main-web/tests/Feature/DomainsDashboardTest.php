@@ -73,7 +73,7 @@ test('ajax domains returns json with pagination', function () {
         'mx_record',
         'a_record',
         'has_content',
-        'created_by',
+        'last_written_by',
         'can_select',
         'content',
         'network',
@@ -280,20 +280,20 @@ test('ajax domains returns composite ids and domain ids per network', function (
         ->and($response->json('data.1.network'))->toBe('api_2');
 });
 
-test('ajax domains marks rows selectable except when user is creator of content', function () {
+test('ajax domains marks rows selectable except when user last wrote the content', function () {
     $user = User::factory()->create();
     Http::fake([
         'http://api-1/api/domains*' => Http::response(paginatedDomainsBody(3, 5, 1, [
             emptyDomainRow(1, 'empty.com'),
             array_merge(emptyDomainRow(2, 'owned.com'), [
                 'content' => [
-                    'created_by_main_user_id' => $user->id,
+                    'last_written_by_user_id' => $user->id,
                     'content' => 'Owned content',
                 ],
             ]),
             array_merge(emptyDomainRow(3, 'other.com'), [
                 'content' => [
-                    'created_by_main_user_id' => $user->id + 1,
+                    'last_written_by_user_id' => $user->id + 1,
                     'content' => 'Other user content',
                 ],
             ]),
@@ -328,7 +328,7 @@ test('bulk content preview returns editable domains for manual selection', funct
             emptyDomainRow(1, 'one.com'),
             array_merge(emptyDomainRow(2, 'owned.com'), [
                 'content' => [
-                    'created_by_main_user_id' => $user->id,
+                    'last_written_by_user_id' => $user->id,
                     'content' => 'x',
                 ],
             ]),
@@ -346,14 +346,14 @@ test('bulk content preview returns editable domains for manual selection', funct
         ->and($response->json('data.0.domain'))->toBe('one.com');
 });
 
-test('bulk content preview select all excludes domains where user is creator of content', function () {
+test('bulk content preview select all excludes domains where user last wrote the content', function () {
     $user = User::factory()->create();
     Http::fake([
         'http://api-1/api/domains*' => Http::response(paginatedDomainsBody(2, 15, 1, [
             emptyDomainRow(1, 'free.com'),
             array_merge(emptyDomainRow(2, 'owned.com'), [
                 'content' => [
-                    'created_by_main_user_id' => $user->id,
+                    'last_written_by_user_id' => $user->id,
                     'content' => 'Yours',
                 ],
             ]),
@@ -428,14 +428,14 @@ test('bulk content preview rejects domain ids when select all is true', function
     $response->assertUnprocessable()->assertJsonValidationErrors(['domain_ids']);
 });
 
-test('bulk domain content select_all excludes domains where user is creator of content', function () {
+test('bulk domain content select_all excludes domains where user last wrote the content', function () {
     $user = User::factory()->create();
     Http::fake([
         'http://api-1/api/domains*' => Http::response(paginatedDomainsBody(2, 15, 1, [
             emptyDomainRow(1, 'free.com'),
             array_merge(emptyDomainRow(2, 'owned.com'), [
                 'content' => [
-                    'created_by_main_user_id' => $user->id,
+                    'last_written_by_user_id' => $user->id,
                     'content' => 'Yours',
                 ],
             ]),
@@ -684,7 +684,7 @@ test('bulk domain content select_all returns 422 when no selectable domains rema
         'http://api-1/api/domains*' => Http::response(paginatedDomainsBody(1, 15, 1, [
             array_merge(emptyDomainRow(1, 'locked.com'), [
                 'content' => [
-                    'created_by_main_user_id' => $user->id,
+                    'last_written_by_user_id' => $user->id,
                     'content' => 'Already yours',
                 ],
             ]),

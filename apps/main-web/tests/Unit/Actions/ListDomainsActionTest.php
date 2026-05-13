@@ -38,7 +38,7 @@ test('handle refetches the last available page when requested page is too high',
                 emptyDomainRow(17, 'seventeen.com'),
                 array_merge(emptyDomainRow(18, 'eighteen.com'), [
                     'content' => [
-                        'created_by_main_user_id' => 1,
+                        'last_written_by_user_id' => 1,
                         'content' => 'Owned content',
                     ],
                 ]),
@@ -78,7 +78,7 @@ test('handle refetches the last available page when requested page is too high',
     expect($result['data'])->toHaveCount(3)
         ->and($result['data'][0]['id'])->toBe('api_1:17')
         ->and($result['data'][1]['id'])->toBe('api_1:18')
-        ->and($result['data'][1]['created_by'])->toBe(1)
+        ->and($result['data'][1]['last_written_by'])->toBe(1)
         ->and($result['data'][1]['can_select'])->toBeFalse()
         ->and($result['data'][2]['id'])->toBe('api_2:21');
 });

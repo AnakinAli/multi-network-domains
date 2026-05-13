@@ -136,12 +136,12 @@ it('returns the bulk update summary when the request is valid', function () {
 
     $existingDomain->content()->create([
         'content' => 'Existing content',
-        'created_by_main_user_id' => 1001,
+        'last_written_by_user_id' => 1001,
     ]);
 
     $blockedDomain->content()->create([
         'content' => 'Blocked content',
-        'created_by_main_user_id' => 2002,
+        'last_written_by_user_id' => 2002,
     ]);
 
     $payload = [
@@ -182,8 +182,8 @@ it('returns the bulk update summary when the request is valid', function () {
         ]);
 
     expect($newDomain->fresh()->content->content)->toBe('Fresh domain content')
-        ->and($newDomain->fresh()->content->created_by_main_user_id)->toBe(2002)
+        ->and($newDomain->fresh()->content->last_written_by_user_id)->toBe(2002)
         ->and($existingDomain->fresh()->content->content)->toBe('Updated domain content')
-        ->and($existingDomain->fresh()->content->created_by_main_user_id)->toBe(2002)
+        ->and($existingDomain->fresh()->content->last_written_by_user_id)->toBe(2002)
         ->and($blockedDomain->fresh()->content->content)->toBe('Blocked content');
 });

@@ -11,9 +11,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\BulkContentPreviewRequest;
 use App\Http\Requests\BulkUpdateDomainsContentRequest;
 use App\Http\Requests\DomainOverviewRequest;
+use App\Http\Requests\DomainsIndexRequest;
 use App\Http\Resources\BulkContentPreviewResource;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -27,7 +27,7 @@ class DomainsController extends Controller
         private readonly FetchDomainContentForOverviewAction $fetchDomainContentForOverviewAction,
     ) {}
 
-    private function paginatedDomains(Request $request): array
+    private function paginatedDomains(DomainsIndexRequest $request): array
     {
         $userId = (int) $request->user()->getAuthIdentifier();
 
@@ -48,7 +48,7 @@ class DomainsController extends Controller
         );
     }
 
-    public function index(Request $request): View
+    public function index(DomainsIndexRequest $request): View
     {
         $domains = $this->paginatedDomains($request);
 
@@ -57,7 +57,7 @@ class DomainsController extends Controller
         ]);
     }
 
-    public function ajax(Request $request): JsonResponse
+    public function ajax(DomainsIndexRequest $request): JsonResponse
     {
         $payload = $this->paginatedDomains($request);
 

@@ -20,10 +20,10 @@ test('home redirects to login screen', function () {
     $response->assertRedirect(route('login', absolute: false));
 });
 
-test('unknown routes redirect to dashboard', function () {
+test('unknown routes redirect to domains dashboard', function () {
     $response = $this->get('/unknown-page');
 
-    $response->assertRedirect(route('dashboard', absolute: false));
+    $response->assertRedirect(route('dashboard.domains', absolute: false));
 });
 
 test('users can authenticate using the login screen', function () {

@@ -2,7 +2,7 @@ import Alpine from 'alpinejs';
 
 const TOAST_AUTO_DISMISS_MS = 5500;
 
-const BULK_PREVIEW_CHUNK_SIZE = 100;
+const BULK_PREVIEW_LIMIT = 100;
 
 const MAX_FAILED_BODY_SNIPPET = 400;
 
@@ -169,20 +169,22 @@ function formatDomainsSaveError(data, httpStatus, genericFallback) {
     return fallback;
 }
 
-document.addEventListener('alpine:init', () => {
-    Alpine.data(
-        'domainsTable',
-        (
-            initialRows,
-            initialPagination,
-            initialSearch = '',
-            initialPerPage = 10,
-            initialPage = 1,
-            emptyBulkSaveIdsMessage = '',
-            bulkSaveFailedMessage = '',
-            currentUserId = null,
-        ) => ({
-            currentUserId: currentUserId === null || currentUserId === undefined ? null : Number(currentUserId),
+Alpine.data(
+    'domainsTable',
+    (
+        initialRows,
+        initialPagination,
+        initialSearch = '',
+        initialPerPage = 10,
+        initialPage = 1,
+        emptyBulkSaveIdsMessage = '',
+        bulkSaveFailedMessage = '',
+        currentUserId = null,
+        overviewEndpoint = '/ajax/domains/overview',
+    ) => ({
+        currentUserId: currentUserId === null || currentUserId === undefined ? null : Number(currentUserId),
+        overviewEndpoint:
+            typeof overviewEndpoint === 'string' && overviewEndpoint.trim() !== '' ? overviewEndpoint : '/ajax/domains/overview',
             rows: initialRows,
             pagination: initialPagination,
             search: initialSearch ?? '',
@@ -196,15 +198,18 @@ document.addEventListener('alpine:init', () => {
             activeRow: null,
             modalOpen: false,
             overviewContent: '',
+            overviewContentLoading: false,
             overviewSaving: false,
             overviewSaveError: '',
             bulkModalOpen: false,
-            bulkPreviewLoading: false,
-            bulkPreviewError: '',
+            isPreviewLoading: false,
+            previewError: '',
             /** @type {{ id: string, domain: string }[]} */
-            bulkPreviewDomains: [],
-            bulkPreviewTotal: 0,
-            bulkPreviewRequestId: 0,
+            previewItems: [],
+            previewTotal: 0,
+            previewHasMore: false,
+            previewLimit: BULK_PREVIEW_LIMIT,
+            previewRequestId: 0,
             bulkContent: '',
             bulkSaving: false,
             bulkSaveError: '',
@@ -424,13 +429,45 @@ document.addEventListener('alpine:init', () => {
                 this.openMenuRowId = this.openMenuRowId === rowId ? null : rowId;
             },
 
-            openOverview(row) {
+            async overviewFetchContent(compositeId) {
+                const { data } = await window.axios.get(this.overviewEndpoint, {
+                    params: { id: compositeId },
+                });
+
+                const raw = data && typeof data === 'object' && !Array.isArray(data) ? data.content : undefined;
+
+                return typeof raw === 'string' ? raw : '';
+            },
+
+            async openOverview(row) {
                 this.closeBulkModal();
                 this.activeRow = row;
-                this.overviewContent = row.content ?? '';
+                this.overviewContent = '';
                 this.overviewSaveError = '';
                 this.modalOpen = true;
                 this.openMenuRowId = null;
+                this.overviewContentLoading = true;
+
+                const rowId = row?.id;
+
+                if (!rowId) {
+                    this.overviewContentLoading = false;
+
+                    return;
+                }
+
+                try {
+                    this.overviewContent = await this.overviewFetchContent(rowId);
+                } catch (error) {
+                    const errData = error.response?.data;
+                    const status = error.response?.status;
+                    const msg = formatDomainsSaveError(errData, status, this.bulkSaveGenericError);
+
+                    this.toastError(msg);
+                    this.closeOverview();
+                } finally {
+                    this.overviewContentLoading = false;
+                }
             },
 
             closeOverview() {
@@ -441,6 +478,7 @@ document.addEventListener('alpine:init', () => {
                 this.modalOpen = false;
                 this.activeRow = null;
                 this.overviewContent = '';
+                this.overviewContentLoading = false;
                 this.overviewSaveError = '';
             },
 
@@ -464,7 +502,11 @@ document.addEventListener('alpine:init', () => {
 
                     if (refreshed) {
                         this.activeRow = refreshed;
-                        this.overviewContent = refreshed.content ?? '';
+                        try {
+                            this.overviewContent = await this.overviewFetchContent(rowId);
+                        } catch {
+                            this.closeOverview();
+                        }
                     } else {
                         this.closeOverview();
                     }
@@ -488,15 +530,17 @@ document.addEventListener('alpine:init', () => {
                 this.closeOverview();
                 this.bulkContent = '';
                 this.bulkSaveError = '';
-                this.bulkPreviewError = '';
-                this.bulkPreviewDomains = [];
-                this.bulkPreviewTotal = 0;
-                this.bulkPreviewLoading = true;
+                this.previewError = '';
+                this.previewItems = [];
+                this.previewTotal = 0;
+                this.previewHasMore = false;
+                this.previewLimit = BULK_PREVIEW_LIMIT;
+                this.isPreviewLoading = true;
                 this.bulkModalOpen = true;
                 this.openMenuRowId = null;
-                const requestId = this.bulkPreviewRequestId + 1;
+                const requestId = this.previewRequestId + 1;
 
-                this.bulkPreviewRequestId = requestId;
+                this.previewRequestId = requestId;
 
                 const payload = this.selectAllActive
                     ? {
@@ -513,52 +557,43 @@ document.addEventListener('alpine:init', () => {
                     payload.search = this.search.trim();
                 }
 
-                await this.loadBulkPreviewChunks(payload, requestId);
-            },
-
-            async loadBulkPreviewChunks(payload, requestId) {
-                let page = 1;
-                let lastPage = 1;
-
                 try {
-                    do {
-                        const { data } = await window.axios.post('/ajax/domains/bulk-content/preview', {
-                            ...payload,
-                            page,
-                            per_page: BULK_PREVIEW_CHUNK_SIZE,
-                        });
+                    const { data } = await window.axios.post('/ajax/domains/bulk-content/preview', {
+                        ...payload,
+                        preview_limit: BULK_PREVIEW_LIMIT,
+                    });
 
-                        if (!this.bulkModalOpen || requestId !== this.bulkPreviewRequestId) {
-                            return;
-                        }
+                    if (!this.bulkModalOpen || requestId !== this.previewRequestId) {
+                        return;
+                    }
 
-                        const rows = Array.isArray(data?.data) ? data.data : [];
-                        const domains = rows
-                            .filter(
-                                (r) =>
-                                    r &&
-                                    typeof r === 'object' &&
-                                    typeof r.id === 'string' &&
-                                    typeof r.domain === 'string',
-                            )
-                            .map((r) => ({ id: r.id.trim(), domain: r.domain }));
+                    const rows = Array.isArray(data?.items)
+                        ? data.items
+                        : Array.isArray(data?.data)
+                          ? data.data
+                          : [];
+                    const domains = rows
+                        .filter(
+                            (r) =>
+                                r &&
+                                typeof r === 'object' &&
+                                typeof r.id === 'string' &&
+                                typeof r.domain === 'string',
+                        )
+                        .map((r) => ({ id: r.id.trim(), domain: r.domain }));
 
-                        this.bulkPreviewDomains = [...this.bulkPreviewDomains, ...domains];
-                        this.bulkPreviewTotal =
-                            typeof data?.pagination?.total === 'number'
-                                ? data.pagination.total
-                                : typeof data?.count === 'number'
-                                  ? data.count
-                                  : this.bulkPreviewDomains.length;
-
-                        lastPage =
-                            typeof data?.pagination?.last_page === 'number'
-                                ? Math.max(1, data.pagination.last_page)
-                                : page;
-                        page += 1;
-                    } while (page <= lastPage);
+                    this.previewItems = domains;
+                    this.previewTotal =
+                        typeof data?.total === 'number'
+                            ? data.total
+                            : typeof data?.count === 'number'
+                              ? data.count
+                              : domains.length;
+                    this.previewHasMore = Boolean(data?.has_more);
+                    this.previewLimit =
+                        typeof data?.preview_limit === 'number' ? data.preview_limit : BULK_PREVIEW_LIMIT;
                 } catch (error) {
-                    if (!this.bulkModalOpen || requestId !== this.bulkPreviewRequestId) {
+                    if (!this.bulkModalOpen || requestId !== this.previewRequestId) {
                         return;
                     }
 
@@ -566,24 +601,26 @@ document.addEventListener('alpine:init', () => {
                     const status = error.response?.status;
                     const msg = formatDomainsSaveError(errData, status, this.bulkSaveGenericError);
 
-                    this.bulkPreviewError = msg;
+                    this.previewError = msg;
                     this.toastError(msg);
                 } finally {
-                    if (requestId === this.bulkPreviewRequestId) {
-                        this.bulkPreviewLoading = false;
+                    if (requestId === this.previewRequestId) {
+                        this.isPreviewLoading = false;
                     }
                 }
             },
 
             closeBulkModal() {
-                this.bulkPreviewRequestId += 1;
+                this.previewRequestId += 1;
                 this.bulkModalOpen = false;
                 this.bulkContent = '';
                 this.bulkSaveError = '';
-                this.bulkPreviewLoading = false;
-                this.bulkPreviewError = '';
-                this.bulkPreviewDomains = [];
-                this.bulkPreviewTotal = 0;
+                this.isPreviewLoading = false;
+                this.previewError = '';
+                this.previewItems = [];
+                this.previewTotal = 0;
+                this.previewHasMore = false;
+                this.previewLimit = BULK_PREVIEW_LIMIT;
             },
 
             removeBulkPreviewDomain(row) {
@@ -593,7 +630,12 @@ document.addEventListener('alpine:init', () => {
                     return;
                 }
 
-                this.bulkPreviewDomains = this.bulkPreviewDomains.filter((r) => r.id !== id);
+                this.previewItems = this.previewItems.filter((r) => r.id !== id);
+
+                if (this.previewTotal > 0) {
+                    this.previewTotal -= 1;
+                }
+                this.previewHasMore = this.previewTotal > this.previewLimit;
 
                 if (this.selectAllActive) {
                     if (!this.selectAllExcludedIds.includes(id)) {
@@ -610,11 +652,17 @@ document.addEventListener('alpine:init', () => {
                     return;
                 }
 
-                if (this.bulkPreviewLoading || this.bulkPreviewError) {
+                if (this.isPreviewLoading || this.previewError) {
                     return;
                 }
 
-                if (this.bulkPreviewDomains.length === 0) {
+                if (!this.selectAllActive && this.selectedIds.length === 0) {
+                    this.bulkSaveError = this.bulkSaveEmptyIdsMessage;
+
+                    return;
+                }
+
+                if (this.previewTotal === 0) {
                     this.bulkSaveError = this.bulkSaveEmptyIdsMessage;
 
                     return;
@@ -665,17 +713,12 @@ document.addEventListener('alpine:init', () => {
                 return row.has_content ? 'Yes' : 'No';
             },
 
-            bulkPreviewCountLabel() {
-                if (this.bulkPreviewLoading) {
-                    if (this.bulkPreviewTotal > 0) {
-                        return `${this.bulkPreviewDomains.length}/${this.bulkPreviewTotal}`;
-                    }
-
+            previewCountLabel() {
+                if (this.isPreviewLoading) {
                     return '…';
                 }
 
-                return String(this.bulkPreviewDomains.length);
+                return String(this.previewTotal);
             },
         }),
-    );
-});
+);

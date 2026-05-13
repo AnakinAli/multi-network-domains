@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Actions\BulkUpdateDomainsContentAction;
+use App\Actions\FetchDomainContentForOverviewAction;
 use App\Actions\ListDomainsAction;
 use App\Actions\ListSelectableDomainsForBulkPreviewAction;
 use App\Actions\ResolveSelectableDomainIdsForBulkAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BulkContentPreviewRequest;
 use App\Http\Requests\BulkUpdateDomainsContentRequest;
+use App\Http\Requests\DomainOverviewRequest;
 use App\Http\Resources\BulkContentPreviewResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,6 +24,7 @@ class DomainsController extends Controller
         private readonly BulkUpdateDomainsContentAction $bulkUpdateDomainsContentAction,
         private readonly ResolveSelectableDomainIdsForBulkAction $resolveSelectableDomainIdsForBulkAction,
         private readonly ListSelectableDomainsForBulkPreviewAction $listSelectableDomainsForBulkPreviewAction,
+        private readonly FetchDomainContentForOverviewAction $fetchDomainContentForOverviewAction,
     ) {}
 
     private function paginatedDomains(Request $request): array
@@ -141,12 +144,21 @@ class DomainsController extends Controller
             $selectAll,
             $exclude,
             $manualIds,
-            max(1, (int) $request->input('page', 1)),
-            min(100, max(1, (int) $request->input('per_page', 100))),
+            min(100, max(1, (int) $request->input('preview_limit', 100))),
         );
 
         return BulkContentPreviewResource::make($data)
             ->response()
             ->setEncodingOptions(JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    }
+
+    public function domainOverview(DomainOverviewRequest $request): JsonResponse
+    {
+        /** @var array{id: string} $validated */
+        $validated = $request->validated();
+
+        $payload = $this->fetchDomainContentForOverviewAction->handle($validated['id']);
+
+        return response()->json($payload, 200, [], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     }
 }

@@ -89,7 +89,8 @@ it('returns the paginated domains structure without content', function () {
                     'a_record',
                     'created_at',
                     'updated_at',
-                    'content',
+                    'has_content',
+                    'last_written_by_user_id',
                 ],
             ],
             'links' => [
@@ -118,9 +119,11 @@ it('returns the paginated domains structure without content', function () {
         ->assertJsonPath('data.0.nameserver_4', null)
         ->assertJsonPath('data.0.mx_record', 'mail.alpha-example.com')
         ->assertJsonPath('data.0.a_record', '192.0.2.10')
-        ->assertJsonPath('data.0.content', null)
+        ->assertJsonPath('data.0.has_content', false)
+        ->assertJsonPath('data.0.last_written_by_user_id', null)
         ->assertJsonPath('data.1.id', $secondDomain->id)
-        ->assertJsonPath('data.1.content', null)
+        ->assertJsonPath('data.1.has_content', false)
+        ->assertJsonPath('data.1.last_written_by_user_id', null)
         ->assertJsonPath('meta.current_page', 1)
         ->assertJsonPath('meta.per_page', 10)
         ->assertJsonPath('meta.total', 2);
@@ -141,7 +144,7 @@ it('returns domains with default pagination when page parameters are omitted', f
         ->assertJsonPath('meta.total', 20);
 });
 
-it('returns the domain content structure when content exists', function () {
+it('returns content metadata on index when a domain has content', function () {
     // Arrange
     $domain = Domain::create([
         'domain' => 'content-example.com',
@@ -153,7 +156,7 @@ it('returns the domain content structure when content exists', function () {
         'a_record' => '192.0.2.30',
     ]);
 
-    $content = DomainContent::create([
+    DomainContent::create([
         'domain_id' => $domain->id,
         'last_written_by_user_id' => 1001,
         'content' => '<html><body>Indexed content</body></html>',
@@ -182,21 +185,14 @@ it('returns the domain content structure when content exists', function () {
                     'a_record',
                     'created_at',
                     'updated_at',
-                    'content' => [
-                        'id',
-                        'domain_id',
-                        'last_written_by_user_id',
-                        'content',
-                        'created_at',
-                        'updated_at',
-                    ],
+                    'has_content',
+                    'last_written_by_user_id',
                 ],
             ],
         ])
         ->assertJsonPath('data.0.id', $domain->id)
         ->assertJsonPath('data.0.domain', 'content-example.com')
-        ->assertJsonPath('data.0.content.id', $content->id)
-        ->assertJsonPath('data.0.content.domain_id', $domain->id)
-        ->assertJsonPath('data.0.content.last_written_by_user_id', 1001)
-        ->assertJsonPath('data.0.content.content', '<html><body>Indexed content</body></html>');
+        ->assertJsonPath('data.0.has_content', true)
+        ->assertJsonPath('data.0.last_written_by_user_id', 1001)
+        ->assertJsonMissingPath('data.0.content');
 });

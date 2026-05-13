@@ -9,12 +9,13 @@ Route::get('/', function () {
 });
 
 Route::get('/dashboard', function () {
-    return view('dashboard');
+    return redirect()->route('dashboard.domains');
 })->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('/dashboard/domains', [DomainsController::class, 'index'])->name('dashboard.domains');
     Route::get('/ajax/domains', [DomainsController::class, 'ajax'])->name('ajax.domains');
+    Route::get('/ajax/domains/overview', [DomainsController::class, 'domainOverview'])->name('ajax.domains.overview');
     Route::post('/ajax/domains/bulk-content/preview', [DomainsController::class, 'bulkContentPreview'])->name('ajax.domains.bulk-content.preview');
     Route::post('/ajax/domains/bulk-content', [DomainsController::class, 'bulkContent'])->name('ajax.domains.bulk-content');
 });
@@ -28,5 +29,5 @@ Route::middleware('auth')->group(function () {
 require __DIR__.'/auth.php';
 
 Route::fallback(function () {
-    return redirect()->route('dashboard');
+    return redirect()->route('dashboard.domains');
 });

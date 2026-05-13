@@ -55,7 +55,8 @@ test('domains dashboard returns 200 and loads without javascript errors', functi
                     'a_record' => null,
                     'created_at' => '2026-01-01T00:00:00.000000Z',
                     'updated_at' => '2026-01-01T00:00:00.000000Z',
-                    'content' => null,
+                    'has_content' => false,
+                    'last_written_by_user_id' => null,
                 ],
             ],
             'meta' => [
@@ -80,7 +81,8 @@ test('domains dashboard returns 200 and loads without javascript errors', functi
                     'a_record' => null,
                     'created_at' => '2026-01-01T00:00:00.000000Z',
                     'updated_at' => '2026-01-01T00:00:00.000000Z',
-                    'content' => null,
+                    'has_content' => false,
+                    'last_written_by_user_id' => null,
                 ],
             ],
             'meta' => [
@@ -119,6 +121,22 @@ test('domain overview save validation error shows error toast', function () {
     ]);
 
     Http::fake([
+        'http://api-1/api/domains/1' => Http::response([
+            'data' => [
+                'id' => 1,
+                'domain' => 'browser-one.com',
+                'nameserver_1' => null,
+                'nameserver_2' => null,
+                'nameserver_3' => null,
+                'nameserver_4' => null,
+                'mx_record' => null,
+                'a_record' => null,
+                'created_at' => '2026-01-01T00:00:00.000000Z',
+                'updated_at' => '2026-01-01T00:00:00.000000Z',
+                'has_content' => false,
+                'last_written_by_user_id' => null,
+            ],
+        ], 200),
         'http://api-1/api/domains*' => Http::response([
             'data' => [
                 [
@@ -132,7 +150,8 @@ test('domain overview save validation error shows error toast', function () {
                     'a_record' => null,
                     'created_at' => '2026-01-01T00:00:00.000000Z',
                     'updated_at' => '2026-01-01T00:00:00.000000Z',
-                    'content' => null,
+                    'has_content' => false,
+                    'last_written_by_user_id' => null,
                 ],
             ],
             'meta' => [
@@ -210,10 +229,8 @@ test('select all can activate bulk update when current page rows are already edi
                             'a_record' => null,
                             'created_at' => '2026-01-01T00:00:00.000000Z',
                             'updated_at' => '2026-01-01T00:00:00.000000Z',
-                            'content' => [
-                                'last_written_by_user_id' => $user->id,
-                                'content' => 'already mine',
-                            ],
+                            'has_content' => true,
+                            'last_written_by_user_id' => $user->id,
                         ],
                     ],
                     'meta' => [
@@ -240,7 +257,8 @@ test('select all can activate bulk update when current page rows are already edi
                         'a_record' => null,
                         'created_at' => '2026-01-01T00:00:00.000000Z',
                         'updated_at' => '2026-01-01T00:00:00.000000Z',
-                        'content' => null,
+                        'has_content' => false,
+                        'last_written_by_user_id' => null,
                     ],
                 ],
                 'meta' => [
@@ -297,8 +315,9 @@ test('select all can activate bulk update when current page rows are already edi
 
         parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
 
+        // ListDomainsAction splits dashboard per_page across api_1 / api_2 (default 10 → 5 each).
         return ($query['search'] ?? null) === 'editable'
-            && ($query['per_page'] ?? null) === '15';
+            && ($query['per_page'] ?? null) === '5';
     });
 })->skip(
     ! (bool) env('CI') && ! chromiumPlaywrightInstalled(),

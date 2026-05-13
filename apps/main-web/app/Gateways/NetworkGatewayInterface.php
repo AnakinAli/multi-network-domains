@@ -2,12 +2,11 @@
 
 namespace App\Gateways;
 
+use Illuminate\Http\Client\Pool;
+
 interface NetworkGatewayInterface
 {
-    /**
-     * @return array<string, mixed>
-     */
-    public function getDomains(?string $search, int $perPage, int $page): array;
+    public function registerDomainsPool(Pool $pool, string $poolKey, ?string $search, int $perPage, int $page): void;
 
     /**
      * @param  list<array{domain_id: int, content: string}>  $items

@@ -28,10 +28,18 @@ test('handle returns selectable manual ids in requested order', function (): voi
 
     $result = $action->handle('needle', 9, false, [], ['api_2:3', 'api_1:2', 'api_2:3', 'api_1:1']);
 
-    expect($result)->toBe([
+    expect($result['data'])->toBe([
         ['id' => 'api_2:3', 'domain' => 'three.com'],
         ['id' => 'api_1:1', 'domain' => 'one.com'],
-    ]);
+    ])->and($result['total'])->toBe(2)
+        ->and($result['pagination'])->toMatchArray([
+            'current_page' => 1,
+            'per_page' => 100,
+            'total' => 2,
+            'last_page' => 1,
+            'from' => 1,
+            'to' => 2,
+        ]);
 });
 
 test('handle returns empty list when manual ids are absent', function (): void {
@@ -46,7 +54,18 @@ test('handle returns empty list when manual ids are absent', function (): void {
         $resolveSelectableDomainIdsForBulkAction,
     );
 
-    expect($action->handle(null, 1, false, [], null))->toBe([]);
+    $result = $action->handle(null, 1, false, [], null);
+
+    expect($result['data'])->toBe([])
+        ->and($result['total'])->toBe(0)
+        ->and($result['pagination'])->toMatchArray([
+            'current_page' => 1,
+            'per_page' => 100,
+            'total' => 0,
+            'last_page' => 1,
+            'from' => null,
+            'to' => null,
+        ]);
 });
 
 test('handle resolves select all ids and honors exclusions', function (): void {
@@ -77,10 +96,10 @@ test('handle resolves select all ids and honors exclusions', function (): void {
 
     $result = $action->handle('search', 5, true, ['api_1:9'], null);
 
-    expect($result)->toBe([
+    expect($result['data'])->toBe([
         ['id' => 'api_2:2', 'domain' => 'two.com'],
         ['id' => 'api_1:1', 'domain' => 'one.com'],
-    ]);
+    ])->and($result['total'])->toBe(2);
 });
 
 test('handle scans later pages until requested ids are found', function (): void {
@@ -114,9 +133,9 @@ test('handle scans later pages until requested ids are found', function (): void
 
     $result = $action->handle(null, 7, false, [], ['api_2:2']);
 
-    expect($result)->toBe([
+    expect($result['data'])->toBe([
         ['id' => 'api_2:2', 'domain' => 'two.com'],
-    ]);
+    ])->and($result['total'])->toBe(1);
 });
 
 test('handle rejects more than five thousand target ids', function (): void {

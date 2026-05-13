@@ -2,6 +2,8 @@ import Alpine from 'alpinejs';
 
 const TOAST_AUTO_DISMISS_MS = 5500;
 
+const BULK_PREVIEW_CHUNK_SIZE = 100;
+
 const MAX_FAILED_BODY_SNIPPET = 400;
 
 /**
@@ -201,6 +203,8 @@ document.addEventListener('alpine:init', () => {
             bulkPreviewError: '',
             /** @type {{ id: string, domain: string }[]} */
             bulkPreviewDomains: [],
+            bulkPreviewTotal: 0,
+            bulkPreviewRequestId: 0,
             bulkContent: '',
             bulkSaving: false,
             bulkSaveError: '',
@@ -243,13 +247,25 @@ document.addEventListener('alpine:init', () => {
                 return this.rows.filter((row) => row.can_select);
             },
 
+            get canSelectAcrossCurrentFilter() {
+                return Number(this.pagination.total ?? 0) > 0;
+            },
+
             get allSelectableSelected() {
+                if (this.selectAllActive) {
+                    return true;
+                }
+
                 const selectable = this.selectableRows;
 
                 return selectable.length > 0 && selectable.every((row) => this.rowChecked(row));
             },
 
             get someSelectableSelected() {
+                if (this.selectAllActive) {
+                    return false;
+                }
+
                 return this.selectableRows.some((row) => this.rowChecked(row)) && !this.allSelectableSelected;
             },
 
@@ -474,9 +490,13 @@ document.addEventListener('alpine:init', () => {
                 this.bulkSaveError = '';
                 this.bulkPreviewError = '';
                 this.bulkPreviewDomains = [];
+                this.bulkPreviewTotal = 0;
                 this.bulkPreviewLoading = true;
                 this.bulkModalOpen = true;
                 this.openMenuRowId = null;
+                const requestId = this.bulkPreviewRequestId + 1;
+
+                this.bulkPreviewRequestId = requestId;
 
                 const payload = this.selectAllActive
                     ? {
@@ -489,19 +509,59 @@ document.addEventListener('alpine:init', () => {
                           domain_ids: [...this.selectedIds],
                       };
 
+                if (this.selectAllActive) {
+                    payload.search = this.search.trim();
+                }
+
+                await this.loadBulkPreviewChunks(payload, requestId);
+            },
+
+            async loadBulkPreviewChunks(payload, requestId) {
+                let page = 1;
+                let lastPage = 1;
+
                 try {
-                    const { data } = await window.axios.post('/ajax/domains/bulk-content/preview', payload);
-                    const rows = Array.isArray(data?.data) ? data.data : [];
-                    this.bulkPreviewDomains = rows
-                        .filter(
-                            (r) =>
-                                r &&
-                                typeof r === 'object' &&
-                                typeof r.id === 'string' &&
-                                typeof r.domain === 'string',
-                        )
-                        .map((r) => ({ id: r.id.trim(), domain: r.domain }));
+                    do {
+                        const { data } = await window.axios.post('/ajax/domains/bulk-content/preview', {
+                            ...payload,
+                            page,
+                            per_page: BULK_PREVIEW_CHUNK_SIZE,
+                        });
+
+                        if (!this.bulkModalOpen || requestId !== this.bulkPreviewRequestId) {
+                            return;
+                        }
+
+                        const rows = Array.isArray(data?.data) ? data.data : [];
+                        const domains = rows
+                            .filter(
+                                (r) =>
+                                    r &&
+                                    typeof r === 'object' &&
+                                    typeof r.id === 'string' &&
+                                    typeof r.domain === 'string',
+                            )
+                            .map((r) => ({ id: r.id.trim(), domain: r.domain }));
+
+                        this.bulkPreviewDomains = [...this.bulkPreviewDomains, ...domains];
+                        this.bulkPreviewTotal =
+                            typeof data?.pagination?.total === 'number'
+                                ? data.pagination.total
+                                : typeof data?.count === 'number'
+                                  ? data.count
+                                  : this.bulkPreviewDomains.length;
+
+                        lastPage =
+                            typeof data?.pagination?.last_page === 'number'
+                                ? Math.max(1, data.pagination.last_page)
+                                : page;
+                        page += 1;
+                    } while (page <= lastPage);
                 } catch (error) {
+                    if (!this.bulkModalOpen || requestId !== this.bulkPreviewRequestId) {
+                        return;
+                    }
+
                     const errData = error.response?.data;
                     const status = error.response?.status;
                     const msg = formatDomainsSaveError(errData, status, this.bulkSaveGenericError);
@@ -509,17 +569,21 @@ document.addEventListener('alpine:init', () => {
                     this.bulkPreviewError = msg;
                     this.toastError(msg);
                 } finally {
-                    this.bulkPreviewLoading = false;
+                    if (requestId === this.bulkPreviewRequestId) {
+                        this.bulkPreviewLoading = false;
+                    }
                 }
             },
 
             closeBulkModal() {
+                this.bulkPreviewRequestId += 1;
                 this.bulkModalOpen = false;
                 this.bulkContent = '';
                 this.bulkSaveError = '';
                 this.bulkPreviewLoading = false;
                 this.bulkPreviewError = '';
                 this.bulkPreviewDomains = [];
+                this.bulkPreviewTotal = 0;
             },
 
             removeBulkPreviewDomain(row) {
@@ -572,6 +636,10 @@ document.addEventListener('alpine:init', () => {
                           domain_ids: this.selectedIds,
                       };
 
+                if (this.selectAllActive) {
+                    payload.search = this.search.trim();
+                }
+
                 try {
                     await window.axios.post('/ajax/domains/bulk-content', payload);
 
@@ -595,6 +663,18 @@ document.addEventListener('alpine:init', () => {
 
             formatHasContent(row) {
                 return row.has_content ? 'Yes' : 'No';
+            },
+
+            bulkPreviewCountLabel() {
+                if (this.bulkPreviewLoading) {
+                    if (this.bulkPreviewTotal > 0) {
+                        return `${this.bulkPreviewDomains.length}/${this.bulkPreviewTotal}`;
+                    }
+
+                    return '…';
+                }
+
+                return String(this.bulkPreviewDomains.length);
             },
         }),
     );

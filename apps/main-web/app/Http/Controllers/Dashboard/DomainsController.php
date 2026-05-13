@@ -9,6 +9,7 @@ use App\Actions\ResolveSelectableDomainIdsForBulkAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BulkContentPreviewRequest;
 use App\Http\Requests\BulkUpdateDomainsContentRequest;
+use App\Http\Resources\BulkContentPreviewResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -140,11 +141,12 @@ class DomainsController extends Controller
             $selectAll,
             $exclude,
             $manualIds,
+            max(1, (int) $request->input('page', 1)),
+            min(100, max(1, (int) $request->input('per_page', 100))),
         );
 
-        return response()->json([
-            'data' => $data,
-            'count' => count($data),
-        ], 200, [], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        return BulkContentPreviewResource::make($data)
+            ->response()
+            ->setEncodingOptions(JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     }
 }

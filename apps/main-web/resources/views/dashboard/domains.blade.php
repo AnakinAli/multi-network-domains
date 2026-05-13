@@ -71,6 +71,7 @@
                                 type="button"
                                 x-show="bulkToolbarButtonVisible"
                                 x-cloak
+                                data-testid="bulk-content-update"
                                 class="inline-flex h-[38px] min-w-0 max-w-full flex-1 items-center justify-center rounded-md border border-transparent bg-indigo-600 px-3 text-center text-sm font-semibold uppercase tracking-widest text-white transition hover:bg-indigo-500 focus:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 sm:flex-initial sm:px-4"
                                 @click="openBulkModal()"
                             >
@@ -91,11 +92,12 @@
                                     <input
                                         x-ref="selectAllCheckbox"
                                         type="checkbox"
+                                        data-testid="domains-select-all"
                                         class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500"
                                         :checked="allSelectableSelected"
                                         x-effect="if ($refs.selectAllCheckbox) { $refs.selectAllCheckbox.indeterminate = someSelectableSelected && ! allSelectableSelected; }"
                                         @change="toggleSelectAll($event)"
-                                        :disabled="selectableRows.length === 0 || loading"
+                                        :disabled="! canSelectAcrossCurrentFilter || loading"
                                     />
                                 </th>
                                 <th scope="col" class="px-3 py-3 font-semibold text-gray-700 sm:px-4">{{ __('Domain') }}</th>
@@ -395,7 +397,7 @@
                     <div class="border-b border-gray-200 px-6 py-4">
                         <h3 id="domains-bulk-modal-title" class="text-lg font-semibold text-gray-900">
                             {{ __('Domains') }}
-                            (<span class="tabular-nums" x-text="bulkPreviewLoading ? '…' : bulkPreviewDomains.length"></span>)
+                            (<span class="tabular-nums" x-text="bulkPreviewCountLabel()"></span>)
                         </h3>
                         <p x-show="selectAllActive" x-cloak class="mt-1 text-sm text-gray-600">
                             {{ __('All domains matching your current filters (both networks). Rows you cannot edit are excluded from bulk updates.') }}
@@ -403,7 +405,12 @@
                         <p x-show="! selectAllActive" class="mt-1 text-sm text-gray-600">{{ __('Domains you can edit (remove with ×).') }}</p>
                     </div>
                     <div class="max-h-[70vh] space-y-4 overflow-y-auto px-6 py-4 text-sm text-gray-800">
-                        <p x-show="bulkPreviewLoading" class="text-sm text-gray-600">{{ __('Loading domain list…') }}</p>
+                        <p x-show="bulkPreviewLoading" class="text-sm text-gray-600">
+                            {{ __('Loading domain list…') }}
+                            <span x-show="bulkPreviewTotal > 0" x-cloak>
+                                <span x-text="bulkPreviewDomains.length"></span>/<span x-text="bulkPreviewTotal"></span>
+                            </span>
+                        </p>
                         <p x-show="bulkPreviewError" x-cloak class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800" x-text="bulkPreviewError"></p>
                         <p
                             x-show="! bulkPreviewLoading && ! bulkPreviewError && bulkPreviewDomains.length === 0"

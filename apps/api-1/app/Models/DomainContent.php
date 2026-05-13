@@ -27,9 +27,4 @@ class DomainContent extends Model
             'last_written_by_user_id' => 'integer',
         ];
     }
-
-    public function domain(): BelongsTo
-    {
-        return $this->belongsTo(Domain::class);
-    }
 }

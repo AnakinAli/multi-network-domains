@@ -346,6 +346,32 @@ test('bulk content preview returns editable domains for manual selection', funct
         ->and($response->json('data.0.domain'))->toBe('one.com');
 });
 
+test('bulk content preview can return domain names in chunks', function () {
+    $user = User::factory()->create();
+    Http::fake([
+        'http://api-1/api/domains*' => Http::response(paginatedDomainsBody(3, 15, 1, [
+            emptyDomainRow(1, 'one.com'),
+            emptyDomainRow(2, 'two.com'),
+            emptyDomainRow(3, 'three.com'),
+        ]), 200),
+        'http://api-2/api/domains*' => Http::response(paginatedDomainsBody(0, 15, 1, []), 200),
+    ]);
+
+    $response = $this->actingAs($user)->postJson(route('ajax.domains.bulk-content.preview'), [
+        'domain_ids' => ['api_1:1', 'api_1:2', 'api_1:3'],
+        'page' => 2,
+        'per_page' => 1,
+    ]);
+
+    $response->assertOk();
+    expect($response->json('count'))->toBe(3)
+        ->and($response->json('pagination.current_page'))->toBe(2)
+        ->and($response->json('pagination.last_page'))->toBe(3)
+        ->and($response->json('data'))->toBe([
+            ['id' => 'api_1:2', 'domain' => 'two.com'],
+        ]);
+});
+
 test('bulk content preview select all excludes domains where user last wrote the content', function () {
     $user = User::factory()->create();
     Http::fake([
@@ -426,6 +452,42 @@ test('bulk content preview rejects domain ids when select all is true', function
     ]);
 
     $response->assertUnprocessable()->assertJsonValidationErrors(['domain_ids']);
+});
+
+test('bulk content preview requires domain ids when select all is false', function () {
+    $user = User::factory()->create();
+    Http::fake();
+
+    $response = $this->actingAs($user)->postJson(route('ajax.domains.bulk-content.preview'), [
+        'search' => 'needle',
+    ]);
+
+    $response->assertUnprocessable()->assertJsonValidationErrors(['domain_ids']);
+});
+
+test('bulk content preview validates pagination inputs', function () {
+    $user = User::factory()->create();
+    Http::fake();
+
+    $response = $this->actingAs($user)->postJson(route('ajax.domains.bulk-content.preview'), [
+        'select_all' => true,
+        'page' => 0,
+        'per_page' => 101,
+    ]);
+
+    $response->assertUnprocessable()->assertJsonValidationErrors(['page', 'per_page']);
+});
+
+test('bulk content preview rejects exclude domain ids without select all', function () {
+    $user = User::factory()->create();
+    Http::fake();
+
+    $response = $this->actingAs($user)->postJson(route('ajax.domains.bulk-content.preview'), [
+        'domain_ids' => ['api_1:1'],
+        'exclude_domain_ids' => ['api_1:2'],
+    ]);
+
+    $response->assertUnprocessable()->assertJsonValidationErrors(['exclude_domain_ids']);
 });
 
 test('bulk domain content select_all excludes domains where user last wrote the content', function () {

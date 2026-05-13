@@ -45,6 +45,36 @@ test('bulk update sends put with master header and returns decoded json', functi
     'api_2' => [Api2Gateway::class, 'http://api-2'],
 ]);
 
+test('register domains pool sends get with master header and query params', function (string $gatewayClass, string $baseUrl): void {
+    Http::fake([
+        $baseUrl.'/api/domains*' => Http::response(['data' => []], 200),
+    ]);
+
+    $gateway = app($gatewayClass);
+
+    Http::pool(function (Pool $pool) use ($gateway): void {
+        $gateway->registerDomainsPool($pool, 'api_1', 'needle', 25, 3);
+    });
+
+    Http::assertSent(function (Request $request) use ($baseUrl): bool {
+        $master = $request->header('Master');
+        parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+        return str_starts_with($request->url(), $baseUrl.'/api/domains?')
+            && $request->method() === 'GET'
+            && is_array($master)
+            && ($master[0] ?? null) === 'test-master-token'
+            && $query === [
+                'search' => 'needle',
+                'per_page' => '25',
+                'page' => '3',
+            ];
+    });
+})->with([
+    'api_1' => [Api1Gateway::class, 'http://api-1'],
+    'api_2' => [Api2Gateway::class, 'http://api-2'],
+]);
+
 test('register bulk content pool sends put when items non empty', function (string $gatewayClass, string $baseUrl): void {
     $items = [
         ['domain_id' => 3, 'content' => 'pooled'],

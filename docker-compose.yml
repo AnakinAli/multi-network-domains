@@ -41,6 +41,15 @@ services:
     networks:
       - main
 
+  mailcatcher:
+    image: sj26/mailcatcher:latest
+    container_name: mailcatcher
+    ports:
+      - "${MAILCATCHER_SMTP_MACHINE_HOST_PORT:-1025}:1025"
+      - "${MAILCATCHER_HTTP_MACHINE_HOST_PORT:-1080}:1080"
+    networks:
+      - main
+
   api-1-mysql:
     image: mysql:8.4
     container_name: api-1-mysql
@@ -162,6 +171,7 @@ services:
       DB_DATABASE: ${MYSQL_DATABASE:-main_web}
       DB_USERNAME: ${MYSQL_USER:-main_web}
       DB_PASSWORD: ${MYSQL_PASSWORD:-main_web}
+      SESSION_DRIVER: ${MAIN_WEB_SESSION_DRIVER:-file}
       XDEBUG_MODE: ${MAIN_WEB_XDEBUG_MODE:-develop,debug,coverage}
       XDEBUG_CLIENT_HOST: ${MAIN_WEB_XDEBUG_CLIENT_HOST:-host.docker.internal}
       XDEBUG_CLIENT_PORT: ${MAIN_WEB_XDEBUG_CLIENT_PORT:-9003}
@@ -199,6 +209,7 @@ services:
       DB_DATABASE: ${MYSQL_DATABASE:-main_web}
       DB_USERNAME: ${MYSQL_USER:-main_web}
       DB_PASSWORD: ${MYSQL_PASSWORD:-main_web}
+      SESSION_DRIVER: ${MAIN_WEB_SESSION_DRIVER:-file}
       XDEBUG_MODE: ${MAIN_WEB_XDEBUG_MODE:-develop,debug,coverage}
       XDEBUG_CLIENT_HOST: ${MAIN_WEB_XDEBUG_CLIENT_HOST:-host.docker.internal}
       XDEBUG_CLIENT_PORT: ${MAIN_WEB_XDEBUG_CLIENT_PORT:-9003}

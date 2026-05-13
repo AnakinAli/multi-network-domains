@@ -3,7 +3,7 @@
 use App\Http\Requests\BulkUpdateDomainsContentRequest;
 use Illuminate\Support\Facades\Validator;
 
-function bulkUpdateDomainsContentValidator(array $payload): \Illuminate\Validation\Validator
+function bulkUpdateDomainsContentValidator(array $payload): Illuminate\Validation\Validator
 {
     $request = new BulkUpdateDomainsContentRequest;
     $request->merge($payload);
@@ -117,4 +117,3 @@ test('bulk update domains content request validates boolean and array fields', f
         ->and($validator->errors()->has('domain_ids'))->toBeTrue()
         ->and($validator->errors()->has('exclude_domain_ids'))->toBeTrue();
 });
-

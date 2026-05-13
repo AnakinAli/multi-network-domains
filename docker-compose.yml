@@ -12,6 +12,13 @@ x-api-2-build: &api_2_build
     HOST_UID: ${HOST_UID:-1000}
     HOST_GID: ${HOST_GID:-1000}
 
+x-main-web-build: &main_web_build
+  context: ./apps/main-web
+  dockerfile: Dockerfile
+  args:
+    HOST_UID: ${HOST_UID:-1000}
+    HOST_GID: ${HOST_GID:-1000}
+
 services:
   mysql:
     image: mysql:8.4
@@ -31,6 +38,15 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+    networks:
+      - main
+
+  mailcatcher:
+    image: sj26/mailcatcher:latest
+    container_name: mailcatcher
+    ports:
+      - "${MAILCATCHER_SMTP_MACHINE_HOST_PORT:-1025}:1025"
+      - "${MAILCATCHER_HTTP_MACHINE_HOST_PORT:-1080}:1080"
     networks:
       - main
 
@@ -118,13 +134,29 @@ services:
     networks:
       - main
 
+  main-web-mysql-test:
+    image: mysql:8.4
+    container_name: main-web-mysql-test
+    environment:
+      MYSQL_DATABASE: ${MAIN_WEB_MYSQL_TEST_DATABASE:-main_web_test}
+      MYSQL_USER: ${MAIN_WEB_MYSQL_TEST_USER:-main_web_test}
+      MYSQL_PASSWORD: ${MAIN_WEB_MYSQL_TEST_PASSWORD:-main_web_test}
+      MYSQL_ROOT_PASSWORD: ${MAIN_WEB_MYSQL_TEST_ROOT_PASSWORD:-root}
+    volumes:
+      - main_web_test_db:/var/lib/mysql
+    ports:
+      - "${MAIN_WEB_MYSQL_TEST_MACHINE_HOST_PORT:-3312}:3306"
+    healthcheck:
+      test: [ "CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\"" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - main
+
   main-web:
-    build:
-      context: ./apps/main-web
-      dockerfile: Dockerfile
-      args:
-        HOST_UID: ${HOST_UID:-1000}
-        HOST_GID: ${HOST_GID:-1000}
+    build: *main_web_build
     container_name: main-web
     ports:
       - "${MAIN_WEB_MACHINE_HOST_PORT:-8080}:80"
@@ -139,16 +171,56 @@ services:
       DB_DATABASE: ${MYSQL_DATABASE:-main_web}
       DB_USERNAME: ${MYSQL_USER:-main_web}
       DB_PASSWORD: ${MYSQL_PASSWORD:-main_web}
+      SESSION_DRIVER: ${MAIN_WEB_SESSION_DRIVER:-file}
+      XDEBUG_MODE: ${MAIN_WEB_XDEBUG_MODE:-develop,debug,coverage}
+      XDEBUG_CLIENT_HOST: ${MAIN_WEB_XDEBUG_CLIENT_HOST:-host.docker.internal}
+      XDEBUG_CLIENT_PORT: ${MAIN_WEB_XDEBUG_CLIENT_PORT:-9003}
+      XDEBUG_START_WITH_REQUEST: ${MAIN_WEB_XDEBUG_START_WITH_REQUEST:-trigger}
     healthcheck:
       test: [ "CMD-SHELL", "curl -f http://localhost/up || exit 1" ]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 40s
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - main
     depends_on:
       mysql:
+        condition: service_healthy
+      main-web-mysql-test:
+        condition: service_healthy
+
+  # Same app tree and env as main-web, but the process runs as HOST_UID:HOST_GID for Composer/Artisan on the bind mount.
+  main-web-cli:
+    build: *main_web_build
+    container_name: main-web-cli
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    working_dir: /var/www/html
+    volumes:
+      - ./apps/main-web:/var/www/html
+    env_file:
+      - ./apps/main-web/.env
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_DATABASE: ${MYSQL_DATABASE:-main_web}
+      DB_USERNAME: ${MYSQL_USER:-main_web}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-main_web}
+      SESSION_DRIVER: ${MAIN_WEB_SESSION_DRIVER:-file}
+      XDEBUG_MODE: ${MAIN_WEB_XDEBUG_MODE:-develop,debug,coverage}
+      XDEBUG_CLIENT_HOST: ${MAIN_WEB_XDEBUG_CLIENT_HOST:-host.docker.internal}
+      XDEBUG_CLIENT_PORT: ${MAIN_WEB_XDEBUG_CLIENT_PORT:-9003}
+      XDEBUG_START_WITH_REQUEST: ${MAIN_WEB_XDEBUG_START_WITH_REQUEST:-trigger}
+    entrypoint: [ "sleep", "infinity" ]
+    networks:
+      - main
+    depends_on:
+      mysql:
+        condition: service_healthy
+      main-web-mysql-test:
         condition: service_healthy
 
   api-1:
@@ -238,12 +310,18 @@ services:
       DB_USERNAME: ${API_2_MYSQL_USER:-network_2}
       DB_PASSWORD: ${API_2_MYSQL_PASSWORD:-network_2}
       SESSION_DRIVER: ${API_2_SESSION_DRIVER:-file}
+      XDEBUG_MODE: ${API_2_XDEBUG_MODE:-develop,debug,coverage}
+      XDEBUG_CLIENT_HOST: ${API_2_XDEBUG_CLIENT_HOST:-host.docker.internal}
+      XDEBUG_CLIENT_PORT: ${API_2_XDEBUG_CLIENT_PORT:-9003}
+      XDEBUG_START_WITH_REQUEST: ${API_2_XDEBUG_START_WITH_REQUEST:-trigger}
     healthcheck:
       test: [ "CMD-SHELL", "curl -f http://localhost/up || exit 1" ]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 40s
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - main
     depends_on:
@@ -269,7 +347,13 @@ services:
       DB_USERNAME: ${API_2_MYSQL_USER:-network_2}
       DB_PASSWORD: ${API_2_MYSQL_PASSWORD:-network_2}
       SESSION_DRIVER: ${API_2_SESSION_DRIVER:-file}
+      XDEBUG_MODE: ${API_2_XDEBUG_MODE:-develop,debug,coverage}
+      XDEBUG_CLIENT_HOST: ${API_2_XDEBUG_CLIENT_HOST:-host.docker.internal}
+      XDEBUG_CLIENT_PORT: ${API_2_XDEBUG_CLIENT_PORT:-9003}
+      XDEBUG_START_WITH_REQUEST: ${API_2_XDEBUG_START_WITH_REQUEST:-trigger}
     entrypoint: ["sleep", "infinity"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - main
     depends_on:
@@ -280,6 +364,7 @@ services:
 
 volumes:
   mysql_data:
+  main_web_test_db:
   network_1_db:
   network_1_test_db:
   network_2_db:

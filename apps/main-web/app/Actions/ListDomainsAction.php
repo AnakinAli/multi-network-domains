@@ -82,13 +82,13 @@ class ListDomainsAction
         $contentString = is_array($contentBlock) ? (string) ($contentBlock['content'] ?? '') : '';
         $hasContent = $contentString !== '';
 
-        $createdBy = is_array($contentBlock) && array_key_exists('created_by_main_user_id', $contentBlock)
-            ? $contentBlock['created_by_main_user_id']
+        $lastWrittenBy = is_array($contentBlock) && array_key_exists('last_written_by_user_id', $contentBlock)
+            ? $contentBlock['last_written_by_user_id']
             : null;
 
-        $createdByInt = $createdBy === null ? null : (int) $createdBy;
+        $lastWrittenByInt = $lastWrittenBy === null ? null : (int) $lastWrittenBy;
 
-        $canSelect = ! $hasContent || $createdByInt !== $userId;
+        $canSelect = ! $hasContent || $lastWrittenByInt !== $userId;
 
         return [
             'id' => "{$network}:{$domainId}",
@@ -104,7 +104,7 @@ class ListDomainsAction
             'created_at' => $row['created_at'] ?? null,
             'updated_at' => $row['updated_at'] ?? null,
             'has_content' => $hasContent,
-            'created_by' => $createdByInt,
+            'last_written_by' => $lastWrittenByInt,
             'can_select' => $canSelect,
             'content' => $contentString,
         ];

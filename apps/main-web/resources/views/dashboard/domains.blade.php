@@ -293,14 +293,14 @@
                             <div class="min-w-0">
                                 <label for="domains-modal-content" class="block font-bold text-gray-900">{{ __('Content:') }}</label>
                                 <p
-                                    x-show="activeRow && ! activeRow.can_select && activeRow.has_content && Number(activeRow.created_by) === currentUserId"
+                                    x-show="activeRow && ! activeRow.can_select && activeRow.has_content && Number(activeRow.last_written_by) === currentUserId"
                                     x-cloak
                                     class="mt-2 text-xs text-gray-600"
                                 >
                                     {{ __('You already created content for this domain. Further changes are not allowed from this account.') }}
                                 </p>
                                 <p
-                                    x-show="activeRow && ! activeRow.can_select && ! (activeRow.has_content && Number(activeRow.created_by) === currentUserId)"
+                                    x-show="activeRow && ! activeRow.can_select && ! (activeRow.has_content && Number(activeRow.last_written_by) === currentUserId)"
                                     x-cloak
                                     class="mt-2 text-xs text-gray-600"
                                 >

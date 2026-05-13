@@ -5,7 +5,7 @@ on:
   pull_request:
 
 jobs:
-  api-checks:
+  app-checks:
     name: ${{ matrix.app.name }}
     runs-on: ubuntu-latest
 
@@ -23,6 +23,11 @@ jobs:
             db: network_2_test
             user: network_2_test
             password: network_2_test
+          - name: main-web
+            path: apps/main-web
+            db: main_web_test
+            user: main_web_test
+            password: main_web_test
 
     services:
       mysql:

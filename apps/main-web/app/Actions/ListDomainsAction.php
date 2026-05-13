@@ -98,12 +98,20 @@ class ListDomainsAction
         $domainId = (int) ($row['id'] ?? 0);
 
         $contentBlock = isset($row['content']) && is_array($row['content']) ? $row['content'] : null;
-        $contentString = is_array($contentBlock) ? (string) ($contentBlock['content'] ?? '') : '';
-        $hasContent = $contentString !== '';
 
-        $lastWrittenBy = is_array($contentBlock) && array_key_exists('last_written_by_user_id', $contentBlock)
-            ? $contentBlock['last_written_by_user_id']
-            : null;
+        if ($contentBlock !== null) {
+            $contentString = (string) ($contentBlock['content'] ?? '');
+            $hasContent = $contentString !== '';
+            $lastWrittenBy = array_key_exists('last_written_by_user_id', $contentBlock)
+                ? $contentBlock['last_written_by_user_id']
+                : null;
+        } else {
+            $contentString = '';
+            $hasContent = (bool) ($row['has_content'] ?? false);
+            $lastWrittenBy = array_key_exists('last_written_by_user_id', $row)
+                ? $row['last_written_by_user_id']
+                : null;
+        }
 
         $lastWrittenByInt = $lastWrittenBy === null ? null : (int) $lastWrittenBy;
 

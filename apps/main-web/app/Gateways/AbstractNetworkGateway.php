@@ -49,6 +49,23 @@ abstract class AbstractNetworkGateway implements NetworkGatewayInterface
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    public function getDomain(int $domainId): array
+    {
+        $response = Http::withHeaders([
+            'Master' => $this->masterToken,
+        ])
+            ->acceptJson()
+            ->timeout(self::TIMEOUT_SECONDS)
+            ->retry(self::RETRY_TIMES, self::RETRY_SLEEP_MS)
+            ->get($this->baseUrl.'/api/domains/'.$domainId);
+
+        /** @var array<string, mixed> */
+        return $response->throw()->json();
+    }
+
+    /**
      * @param  list<array{domain_id: int, content: string}>  $items
      * @return array<string, mixed>
      */

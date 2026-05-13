@@ -25,8 +25,7 @@ class BulkContentPreviewRequest extends FormRequest
             'domain_ids.*' => ['required', 'string', 'regex:/^api_[12]:\d+$/'],
             'exclude_domain_ids' => ['nullable', 'array', 'max:5000'],
             'exclude_domain_ids.*' => ['required', 'string', 'regex:/^api_[12]:\d+$/'],
-            'page' => ['sometimes', 'integer', 'min:1'],
-            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'preview_limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ];
     }
 

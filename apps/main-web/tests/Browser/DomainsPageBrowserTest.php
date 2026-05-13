@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -189,7 +190,7 @@ test('select all can activate bulk update when current page rows are already edi
 
     $user = User::factory()->create();
 
-    Http::fake(function (Illuminate\Http\Client\Request $request) use ($user) {
+    Http::fake(function (Request $request) use ($user) {
         parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
         $page = max(1, (int) ($query['page'] ?? 1));
         $perPage = max(1, (int) ($query['per_page'] ?? 1));
@@ -289,7 +290,7 @@ test('select all can activate bulk update when current page rows are already edi
         ->assertSee('editable-later-page.com')
         ->assertNoJavaScriptErrors();
 
-    Http::assertSent(function (Illuminate\Http\Client\Request $request): bool {
+    Http::assertSent(function (Request $request): bool {
         if (! str_starts_with($request->url(), 'http://api-1/api/domains?')) {
             return false;
         }

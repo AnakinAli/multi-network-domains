@@ -18,7 +18,8 @@ class SearchDomainsAction
         $page = (int) ($data['page'] ?? self::DEFAULT_PAGE);
 
         return Domain::query()
-            ->with('content')
+            ->withExists('content')
+            ->withAggregate('content', 'last_written_by_user_id')
             ->when($data['search'] ?? null, function (Builder $query, string $search) {
                 $query->where('domain', 'like', "%{$search}%");
             })

@@ -35,4 +35,15 @@ return [
         ],
     ],
 
+    'networks' => [
+        'api_1' => [
+            'base_url' => env('NETWORKS_API_1_BASE_URL'),
+            'master_token' => env('NETWORKS_API_1_MASTER_TOKEN'),
+        ],
+        'api_2' => [
+            'base_url' => env('NETWORKS_API_2_BASE_URL'),
+            'master_token' => env('NETWORKS_API_2_MASTER_TOKEN'),
+        ],
+    ],
+
 ];

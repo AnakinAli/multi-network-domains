@@ -69,7 +69,7 @@
             <tr><th>Field</th><th>Type</th><th>Rules</th></tr>
         </thead>
         <tbody>
-            <tr><td><code>updated_by</code></td><td>integer</td><td>Required. Main-app user id performing the update (used for create/update rules in the action).</td></tr>
+            <tr><td><code>updated_by</code></td><td>integer</td><td>Required. Main-app user id performing the bulk operation. On create it becomes <code>created_by_main_user_id</code>. On update by a different user, that user becomes the new <code>created_by_main_user_id</code> (the previous creator may edit again later). The same user cannot modify content they currently “own” (same <code>created_by_main_user_id</code>).</td></tr>
             <tr><td><code>items</code></td><td>array</td><td>Required, non-empty. Each element is one domain update.</td></tr>
             <tr><td><code>items[].domain_id</code></td><td>integer</td><td>Required. Must exist in <code>domains.id</code>.</td></tr>
             <tr><td><code>items[].content</code></td><td>string</td><td>Required. HTML or text body stored on the row.</td></tr>

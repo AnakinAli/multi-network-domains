@@ -1,0 +1,112 @@
+<?php
+
+namespace App\Actions;
+
+use App\Gateways\Api1Gateway;
+use App\Gateways\Api2Gateway;
+
+class ListDomainsAction
+{
+    public function __construct(
+        private readonly Api1Gateway $api1Gateway,
+        private readonly Api2Gateway $api2Gateway,
+    ) {}
+
+    public function handle(?string $search, int $perPage, int $page, int $userId): array
+    {
+        $page = max(1, $page);
+
+        $api1PerPage = (int) ceil($perPage / 2);
+        $api2PerPage = (int) floor($perPage / 2);
+
+        $api1Response = $this->api1Gateway->getDomains($search, $api1PerPage, $page);
+        $api2Response = $this->api2Gateway->getDomains($search, $api2PerPage, $page);
+
+        $api1LastPage = (int) ($api1Response['meta']['last_page'] ?? 1);
+        $api2LastPage = (int) ($api2Response['meta']['last_page'] ?? 1);
+        $lastPage = max($api1LastPage, $api2LastPage, 1);
+
+        if ($page > $lastPage) {
+            $page = $lastPage;
+            $api1Response = $this->api1Gateway->getDomains($search, $api1PerPage, $page);
+            $api2Response = $this->api2Gateway->getDomains($search, $api2PerPage, $page);
+        }
+
+        $api1Total = (int) ($api1Response['meta']['total'] ?? 0);
+        $api2Total = (int) ($api2Response['meta']['total'] ?? 0);
+        $total = $api1Total + $api2Total;
+
+        $api1Rows = is_array($api1Response['data'] ?? null) ? $api1Response['data'] : [];
+        $api2Rows = is_array($api2Response['data'] ?? null) ? $api2Response['data'] : [];
+
+        $mergedRows = [];
+
+        foreach ($api1Rows as $row) {
+            if (is_array($row)) {
+                $mergedRows[] = $this->normalizeDomainRow($row, 'api_1', $userId);
+            }
+        }
+
+        foreach ($api2Rows as $row) {
+            if (is_array($row)) {
+                $mergedRows[] = $this->normalizeDomainRow($row, 'api_2', $userId);
+            }
+        }
+
+        $api1ConsumedBeforeThisPage = min(($page - 1) * $api1PerPage, $api1Total);
+        $api2ConsumedBeforeThisPage = min(($page - 1) * $api2PerPage, $api2Total);
+        $consumedBeforeThisPage = $api1ConsumedBeforeThisPage + $api2ConsumedBeforeThisPage;
+        $currentRowCount = count($mergedRows);
+
+        $from = $currentRowCount === 0 ? null : $consumedBeforeThisPage + 1;
+        $to = $currentRowCount === 0 ? null : $consumedBeforeThisPage + $currentRowCount;
+
+        return [
+            'data' => $mergedRows,
+            'pagination' => [
+                'current_page' => $page,
+                'per_page' => $perPage,
+                'total' => $total,
+                'last_page' => $lastPage,
+                'from' => $from,
+                'to' => $to,
+            ],
+        ];
+    }
+
+    private function normalizeDomainRow(array $row, string $network, int $userId): array
+    {
+        $domainId = (int) ($row['id'] ?? 0);
+
+        $contentBlock = isset($row['content']) && is_array($row['content']) ? $row['content'] : null;
+        $contentString = is_array($contentBlock) ? (string) ($contentBlock['content'] ?? '') : '';
+        $hasContent = $contentString !== '';
+
+        $createdBy = is_array($contentBlock) && array_key_exists('created_by_main_user_id', $contentBlock)
+            ? $contentBlock['created_by_main_user_id']
+            : null;
+
+        $createdByInt = $createdBy === null ? null : (int) $createdBy;
+
+        $canSelect = ! $hasContent || $createdByInt !== $userId;
+
+        return [
+            'id' => "{$network}:{$domainId}",
+            'network' => $network,
+            'domain_id' => $domainId,
+            'domain' => (string) ($row['domain'] ?? ''),
+            'nameserver_1' => $row['nameserver_1'] ?? '',
+            'nameserver_2' => $row['nameserver_2'] ?? '',
+            'nameserver_3' => $row['nameserver_3'] ?? '',
+            'nameserver_4' => $row['nameserver_4'] ?? '',
+            'mx_record' => $row['mx_record'] ?? '',
+            'a_record' => $row['a_record'] ?? '',
+            'created_at' => $row['created_at'] ?? null,
+            'updated_at' => $row['updated_at'] ?? null,
+            'has_content' => $hasContent,
+            'created_by' => $createdByInt,
+            'can_select' => $canSelect,
+            'content' => $contentString,
+        ];
+    }
+}

@@ -141,7 +141,6 @@ it('returns the domain content structure when content exists', function () {
     $content = DomainContent::create([
         'domain_id' => $domain->id,
         'created_by_main_user_id' => 1001,
-        'updated_by_main_user_id' => 1002,
         'content' => '<html><body>Indexed content</body></html>',
     ]);
 
@@ -172,7 +171,6 @@ it('returns the domain content structure when content exists', function () {
                         'id',
                         'domain_id',
                         'created_by_main_user_id',
-                        'updated_by_main_user_id',
                         'content',
                         'created_at',
                         'updated_at',
@@ -185,6 +183,5 @@ it('returns the domain content structure when content exists', function () {
         ->assertJsonPath('data.0.content.id', $content->id)
         ->assertJsonPath('data.0.content.domain_id', $domain->id)
         ->assertJsonPath('data.0.content.created_by_main_user_id', 1001)
-        ->assertJsonPath('data.0.content.updated_by_main_user_id', 1002)
         ->assertJsonPath('data.0.content.content', '<html><body>Indexed content</body></html>');
 });

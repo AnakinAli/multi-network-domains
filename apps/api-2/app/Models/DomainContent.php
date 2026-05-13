@@ -13,9 +13,20 @@ class DomainContent extends Model
     protected $fillable = [
         'domain_id',
         'created_by_main_user_id',
-        'updated_by_main_user_id',
         'content',
     ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'id' => 'integer',
+            'domain_id' => 'integer',
+            'created_by_main_user_id' => 'integer',
+        ];
+    }
 
     public function domain(): BelongsTo
     {

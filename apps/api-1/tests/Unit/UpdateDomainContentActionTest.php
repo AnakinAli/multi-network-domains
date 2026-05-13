@@ -102,9 +102,8 @@ it('allows the original creator to edit again after another user took ownership'
     expect(app(UpdateDomainContentAction::class)->handle([
         'updated_by' => 202,
         'items' => [['domain_id' => $domain->id, 'content' => 'By 202']],
-    ])['updated'])->toBe(1);
-
-    expect($domain->fresh()->content->created_by_main_user_id)->toBe(202);
+    ])['updated'])->toBe(1)
+        ->and($domain->fresh()->content->created_by_main_user_id)->toBe(202);
 
     $result = app(UpdateDomainContentAction::class)->handle([
         'updated_by' => 101,

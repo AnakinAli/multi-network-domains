@@ -1,3 +1,5 @@
+FROM node:24.11.1-bookworm AS node_upstream
+
 FROM php:8.4-apache-bookworm
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -19,6 +21,7 @@ RUN docker-php-ext-configure intl \
     opcache \
     pcntl \
     pdo_mysql \
+    sockets \
     zip
 
 RUN pecl install xdebug \
@@ -33,6 +36,11 @@ RUN pecl install xdebug \
 RUN a2enmod headers rewrite
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+COPY --from=node_upstream /usr/local/lib/node_modules /usr/local/lib/node_modules
+COPY --from=node_upstream /usr/local/bin/node /usr/local/bin/node
+RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -sf ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 
 RUN printf '%s\n' \
     '<VirtualHost *:80>' \
@@ -49,7 +57,8 @@ RUN printf '%s\n' \
 ENV XDEBUG_MODE=develop,debug,coverage \
     XDEBUG_CLIENT_HOST=host.docker.internal \
     XDEBUG_CLIENT_PORT=9003 \
-    XDEBUG_START_WITH_REQUEST=trigger
+    XDEBUG_START_WITH_REQUEST=trigger \
+    PLAYWRIGHT_BROWSERS_PATH=0
 
 WORKDIR /var/www/html
 
@@ -59,12 +68,15 @@ RUN groupmod -o -g "${HOST_GID}" www-data \
     && usermod -o -u "${HOST_UID}" -g www-data www-data
 
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint
-RUN chmod +x /usr/local/bin/docker-entrypoint
+COPY docker-cli-entrypoint.sh /usr/local/bin/docker-cli-entrypoint
+RUN chmod +x /usr/local/bin/docker-entrypoint /usr/local/bin/docker-cli-entrypoint
 
 COPY --chown=www-data:www-data . .
 
 RUN chown -R www-data:www-data storage bootstrap/cache \
     && composer install --no-interaction --prefer-dist --optimize-autoloader \
+    && npm ci --no-audit --no-fund \
+    && npm run playwright:install:deps \
     && chown -R www-data:www-data /var/www/html
 
 EXPOSE 80

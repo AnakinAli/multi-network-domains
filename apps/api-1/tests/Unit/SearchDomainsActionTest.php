@@ -45,3 +45,17 @@ it('respects custom per page and page', function () {
         ->and($result->currentPage())->toBe(2)
         ->and($result->count())->toBe(10);
 });
+
+it('uses default pagination when page parameters are omitted', function () {
+    // Arrange
+    Domain::factory()->count(20)->create();
+
+    // Act
+    $result = app(SearchDomainsAction::class)->handle([]);
+
+    // Assert
+    expect($result->total())->toBe(20)
+        ->and($result->perPage())->toBe(15)
+        ->and($result->currentPage())->toBe(1)
+        ->and($result->count())->toBe(15);
+});

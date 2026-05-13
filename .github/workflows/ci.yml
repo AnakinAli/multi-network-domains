@@ -92,6 +92,11 @@ jobs:
         working-directory: ${{ matrix.app.path }}
         run: vendor/bin/pint --test
 
+      - name: Install Playwright browser (Chromium)
+        working-directory: ${{ matrix.app.path }}
+        if: matrix.app.name == 'main-web'
+        run: npm run playwright:install:deps
+
       - name: Run migrations
         working-directory: ${{ matrix.app.path }}
         run: php artisan migrate --force --no-interaction

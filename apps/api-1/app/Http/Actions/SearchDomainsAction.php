@@ -8,8 +8,15 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 class SearchDomainsAction
 {
+    private const int DEFAULT_PER_PAGE = 15;
+
+    private const int DEFAULT_PAGE = 1;
+
     public function handle(array $data): LengthAwarePaginator
     {
+        $perPage = (int) ($data['per_page'] ?? self::DEFAULT_PER_PAGE);
+        $page = (int) ($data['page'] ?? self::DEFAULT_PAGE);
+
         return Domain::query()
             ->with('content')
             ->when($data['search'] ?? null, function (Builder $query, string $search) {
@@ -17,8 +24,8 @@ class SearchDomainsAction
             })
             ->orderBy('id')
             ->paginate(
-                perPage: $data['per_page'],
-                page: $data['page']
+                perPage: $perPage,
+                page: $page
             );
     }
 }

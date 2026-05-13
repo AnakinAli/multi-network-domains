@@ -35,8 +35,8 @@
         </thead>
         <tbody>
             <tr><td><code>search</code></td><td>string</td><td>Optional. Partial match on <code>domain</code> (SQL <code>LIKE %search%</code>). Max 255 characters.</td></tr>
-            <tr><td><code>per_page</code></td><td>integer</td><td>Optional in validation; supply for pagination (e.g. <code>10</code>). When present: min 1, max 100.</td></tr>
-            <tr><td><code>page</code></td><td>integer</td><td>Optional in validation; supply for pagination (e.g. <code>1</code>). When present: min 1.</td></tr>
+            <tr><td><code>per_page</code></td><td>integer</td><td>Optional. Defaults to <code>15</code>. When present: min 1, max 100.</td></tr>
+            <tr><td><code>page</code></td><td>integer</td><td>Optional. Defaults to <code>1</code>. When present: min 1.</td></tr>
         </tbody>
     </table>
     <p><strong>Example request</strong></p>
@@ -69,7 +69,7 @@
             <tr><th>Field</th><th>Type</th><th>Rules</th></tr>
         </thead>
         <tbody>
-            <tr><td><code>updated_by</code></td><td>integer</td><td>Required. Main-app user id performing the update (used for create/update rules in the action).</td></tr>
+            <tr><td><code>updated_by</code></td><td>integer</td><td>Required. Main-app user id performing the bulk operation. On create it becomes <code>last_written_by_user_id</code>. On update by a different user, that user becomes the new <code>last_written_by_user_id</code> (the previous writer may edit again later). The same user cannot modify content they currently “own” (same <code>last_written_by_user_id</code>).</td></tr>
             <tr><td><code>items</code></td><td>array</td><td>Required, non-empty. Each element is one domain update.</td></tr>
             <tr><td><code>items[].domain_id</code></td><td>integer</td><td>Required. Must exist in <code>domains.id</code>.</td></tr>
             <tr><td><code>items[].content</code></td><td>string</td><td>Required. HTML or text body stored on the row.</td></tr>

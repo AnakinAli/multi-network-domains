@@ -126,6 +126,21 @@ it('returns the paginated domains structure without content', function () {
         ->assertJsonPath('meta.total', 2);
 });
 
+it('returns domains with default pagination when page parameters are omitted', function () {
+    // Arrange
+    Domain::factory()->count(20)->create();
+
+    // Act
+    $response = $this->getJson(route('api.domains.index'), $this->masterApiHeaders());
+
+    // Assert
+    $response->assertSuccessful()
+        ->assertJsonCount(15, 'data')
+        ->assertJsonPath('meta.current_page', 1)
+        ->assertJsonPath('meta.per_page', 15)
+        ->assertJsonPath('meta.total', 20);
+});
+
 it('returns the domain content structure when content exists', function () {
     // Arrange
     $domain = Domain::create([
@@ -140,8 +155,7 @@ it('returns the domain content structure when content exists', function () {
 
     $content = DomainContent::create([
         'domain_id' => $domain->id,
-        'created_by_main_user_id' => 1001,
-        'updated_by_main_user_id' => 1002,
+        'last_written_by_user_id' => 1001,
         'content' => '<html><body>Indexed content</body></html>',
     ]);
 
@@ -171,8 +185,7 @@ it('returns the domain content structure when content exists', function () {
                     'content' => [
                         'id',
                         'domain_id',
-                        'created_by_main_user_id',
-                        'updated_by_main_user_id',
+                        'last_written_by_user_id',
                         'content',
                         'created_at',
                         'updated_at',
@@ -184,7 +197,6 @@ it('returns the domain content structure when content exists', function () {
         ->assertJsonPath('data.0.domain', 'content-example.com')
         ->assertJsonPath('data.0.content.id', $content->id)
         ->assertJsonPath('data.0.content.domain_id', $domain->id)
-        ->assertJsonPath('data.0.content.created_by_main_user_id', 1001)
-        ->assertJsonPath('data.0.content.updated_by_main_user_id', 1002)
+        ->assertJsonPath('data.0.content.last_written_by_user_id', 1001)
         ->assertJsonPath('data.0.content.content', '<html><body>Indexed content</body></html>');
 });

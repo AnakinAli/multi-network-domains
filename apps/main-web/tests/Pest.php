@@ -3,6 +3,9 @@
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+require_once __DIR__.'/Support/domain_list_fixtures.php';
+require_once __DIR__.'/Support/network_bulk_fixtures.php';
+
 /*
 |--------------------------------------------------------------------------
 | Test Case
@@ -16,7 +19,7 @@ use Tests\TestCase;
 
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
-    ->in('Feature');
+    ->in('Feature', 'Browser', 'Unit');
 
 /*
 |--------------------------------------------------------------------------

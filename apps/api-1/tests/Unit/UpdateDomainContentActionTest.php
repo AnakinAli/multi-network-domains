@@ -5,10 +5,8 @@ use App\Models\Domain;
 use App\Models\DomainContent;
 
 it('creates content for a real domain that has no existing content', function () {
-    // Arrange
     $domain = Domain::factory()->create();
 
-    // Act
     $result = app(UpdateDomainContentAction::class)->handle([
         'updated_by' => 101,
         'items' => [
@@ -19,7 +17,6 @@ it('creates content for a real domain that has no existing content', function ()
         ],
     ]);
 
-    // Assert
     expect($result)
         ->toBe([
             'created' => 1,
@@ -28,20 +25,17 @@ it('creates content for a real domain that has no existing content', function ()
         ])
         ->and($domain->content)->not->toBeNull()
         ->and($domain->content->content)->toBe('Fresh content')
-        ->and($domain->content->created_by_main_user_id)->toBe(101)
-        ->and($domain->content->updated_by_main_user_id)->toBeNull();
+        ->and($domain->content->last_written_by_user_id)->toBe(101)
+        ->and($domain->content->last_written_by_user_id)->toBeInt();
 });
 
-it('updates existing content when a different user performs the update', function () {
-    // Arrange
+it('updates existing content and transfers last writer to the acting user', function () {
     $domain = Domain::factory()->create();
     $content = $domain->content()->create([
         'content' => 'Original content',
-        'created_by_main_user_id' => 101,
-        'updated_by_main_user_id' => null,
+        'last_written_by_user_id' => 101,
     ]);
 
-    // Act
     $result = app(UpdateDomainContentAction::class)->handle([
         'updated_by' => 202,
         'items' => [
@@ -53,7 +47,6 @@ it('updates existing content when a different user performs the update', functio
     ]);
     $content->refresh();
 
-    // Assert
     expect($result)
         ->toBe([
             'created' => 0,
@@ -61,20 +54,17 @@ it('updates existing content when a different user performs the update', functio
             'failed' => [],
         ])
         ->and($content->content)->toBe('Updated content')
-        ->and($content->created_by_main_user_id)->toBe(101)
-        ->and($content->updated_by_main_user_id)->toBe(202);
+        ->and($content->last_written_by_user_id)->toBe(202)
+        ->and($content->last_written_by_user_id)->toBeInt();
 });
 
-it('fails when the same user tries to update content they already created', function () {
-    // Arrange
+it('fails when the current last writer tries to update again', function () {
     $domain = Domain::factory()->create();
     $content = $domain->content()->create([
         'content' => 'Original content',
-        'created_by_main_user_id' => 101,
-        'updated_by_main_user_id' => null,
+        'last_written_by_user_id' => 101,
     ]);
 
-    // Act
     $result = app(UpdateDomainContentAction::class)->handle([
         'updated_by' => 101,
         'items' => [
@@ -87,7 +77,6 @@ it('fails when the same user tries to update content they already created', func
 
     $content->refresh();
 
-    // Assert
     expect($result)
         ->toBe([
             'created' => 0,
@@ -100,12 +89,38 @@ it('fails when the same user tries to update content they already created', func
             ],
         ])
         ->and($content->content)->toBe('Original content')
-        ->and($content->created_by_main_user_id)->toBe(101)
-        ->and($content->updated_by_main_user_id)->toBeNull();
+        ->and($content->last_written_by_user_id)->toBe(101);
+});
+
+it('allows the original writer to edit again after another user took ownership', function () {
+    $domain = Domain::factory()->create();
+    $domain->content()->create([
+        'content' => 'By 101',
+        'last_written_by_user_id' => 101,
+    ]);
+
+    expect(app(UpdateDomainContentAction::class)->handle([
+        'updated_by' => 202,
+        'items' => [['domain_id' => $domain->id, 'content' => 'By 202']],
+    ])['updated'])->toBe(1)
+        ->and($domain->fresh()->content->last_written_by_user_id)->toBe(202);
+
+    $result = app(UpdateDomainContentAction::class)->handle([
+        'updated_by' => 101,
+        'items' => [
+            [
+                'domain_id' => $domain->id,
+                'content' => 'Back to 101',
+            ],
+        ],
+    ]);
+
+    expect($result['updated'])->toBe(1)
+        ->and($domain->fresh()->content->content)->toBe('Back to 101')
+        ->and($domain->fresh()->content->last_written_by_user_id)->toBe(101);
 });
 
 it('fails when a domain does not exist', function () {
-    // Act
     $result = app(UpdateDomainContentAction::class)->handle([
         'updated_by' => 101,
         'items' => [
@@ -116,7 +131,6 @@ it('fails when a domain does not exist', function () {
         ],
     ]);
 
-    // Assert
     expect($result)
         ->toBe([
             'created' => 0,
@@ -132,25 +146,21 @@ it('fails when a domain does not exist', function () {
 });
 
 it('returns an accurate summary for mixed create update and failure cases', function () {
-    // Arrange
     $newDomain = Domain::factory()->create();
     $updatableDomain = Domain::factory()->create();
     $blockedDomain = Domain::factory()->create();
 
     $updatableDomain->content()->create([
         'content' => 'Needs update',
-        'created_by_main_user_id' => 101,
-        'updated_by_main_user_id' => null,
+        'last_written_by_user_id' => 101,
     ]);
 
     $blockedDomain->content()->create([
         'domain_id' => $blockedDomain->id,
         'content' => 'Cannot update',
-        'created_by_main_user_id' => 202,
-        'updated_by_main_user_id' => null,
+        'last_written_by_user_id' => 202,
     ]);
 
-    // Act
     $result = app(UpdateDomainContentAction::class)->handle([
         'updated_by' => 202,
         'items' => [
@@ -173,7 +183,6 @@ it('returns an accurate summary for mixed create update and failure cases', func
         ],
     ]);
 
-    // Assert
     expect($result)
         ->toBe([
             'created' => 1,
@@ -190,14 +199,14 @@ it('returns an accurate summary for mixed create update and failure cases', func
             ],
         ])
         ->and($newDomain->fresh()->content->content)->toBe('Created content')
+        ->and($newDomain->fresh()->content->last_written_by_user_id)->toBe(202)
         ->and($updatableDomain->fresh()->content->content)->toBe('Updated by another user')
-        ->and($updatableDomain->fresh()->content->updated_by_main_user_id)->toBe(202)
+        ->and($updatableDomain->fresh()->content->last_written_by_user_id)->toBe(202)
         ->and($blockedDomain->fresh()->content->content)->toBe('Cannot update')
         ->and(DomainContent::query()->count())->toBe(3);
 });
 
 it('processes more than one chunk of items', function () {
-    // Arrange
     $domains = Domain::factory()->count(101)->create();
 
     $items = $domains
@@ -207,13 +216,11 @@ it('processes more than one chunk of items', function () {
         ])
         ->all();
 
-    // Act
     $result = app(UpdateDomainContentAction::class)->handle([
         'updated_by' => 303,
         'items' => $items,
     ]);
 
-    // Assert
     expect($result)
         ->toBe([
             'created' => 101,
@@ -223,7 +230,7 @@ it('processes more than one chunk of items', function () {
         ->and(DomainContent::query()->count())->toBe(101)
         ->and(
             DomainContent::query()
-                ->where('created_by_main_user_id', 303)
+                ->where('last_written_by_user_id', 303)
                 ->count()
         )->toBe(101);
 });

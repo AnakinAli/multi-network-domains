@@ -45,7 +45,7 @@ class UpdateDomainContentAction
 
         $content = $domain->content;
 
-        if ($content && $content->created_by_main_user_id === $updatedBy) {
+        if ($content && (int) $content->last_written_by_user_id === $updatedBy) {
             $summary['failed'][] = [
                 'domain_id' => $domainId,
                 'message' => 'Content already exists for this domain by this user.',
@@ -57,7 +57,7 @@ class UpdateDomainContentAction
         if ($content) {
             $content->update([
                 'content' => $item['content'],
-                'updated_by_main_user_id' => $updatedBy,
+                'last_written_by_user_id' => $updatedBy,
             ]);
             $summary['updated']++;
 
@@ -66,7 +66,7 @@ class UpdateDomainContentAction
 
         $domain->content()->create([
             'content' => $item['content'],
-            'created_by_main_user_id' => $updatedBy,
+            'last_written_by_user_id' => $updatedBy,
         ]);
 
         $summary['created']++;

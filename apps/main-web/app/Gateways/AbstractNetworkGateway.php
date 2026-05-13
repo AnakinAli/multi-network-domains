@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Gateways;
+
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Support\Facades\Http;
+
+abstract class AbstractNetworkGateway implements NetworkGatewayInterface
+{
+    private const int TIMEOUT_SECONDS = 15;
+
+    private const int RETRY_TIMES = 2;
+
+    private const int RETRY_SLEEP_MS = 100;
+
+    protected readonly string $baseUrl;
+
+    protected readonly string $masterToken;
+
+    public function __construct()
+    {
+        $config = config('services.networks.'.$this->networkKey());
+        $baseUrl = is_array($config) ? ($config['base_url'] ?? '') : '';
+        $masterToken = is_array($config) ? ($config['master_token'] ?? '') : '';
+
+        $this->baseUrl = rtrim((string) $baseUrl, '/');
+        $this->masterToken = (string) $masterToken;
+    }
+
+    abstract protected function networkKey(): string;
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getDomains(?string $search, int $perPage, int $page): array
+    {
+        $query = array_filter([
+            'search' => $search,
+            'per_page' => $perPage,
+            'page' => $page,
+        ], fn (mixed $value): bool => $value !== null && $value !== '');
+
+        $response = $this->http()
+            ->get('/api/domains', $query);
+
+        /** @var array<string, mixed> */
+        return $response->json();
+    }
+
+    /**
+     * @param  list<array{domain_id: int, content: string}>  $items
+     * @return array<string, mixed>
+     */
+    public function bulkUpdate(int $updatedBy, array $items): array
+    {
+        $response = $this->http()
+            ->put('/api/domains/content', [
+                'updated_by' => $updatedBy,
+                'items' => $items,
+            ]);
+
+        /** @var array<string, mixed> */
+        return $response->json();
+    }
+
+    /**
+     * @param  list<array{domain_id: int, content: string}>  $items
+     */
+    public function registerBulkContentPool(Pool $pool, string $poolKey, int $updatedBy, array $items): void
+    {
+        if ($items === []) {
+            return;
+        }
+
+        $pool->as($poolKey)
+            ->withHeaders([
+                'Master' => $this->masterToken,
+            ])
+            ->acceptJson()
+            ->timeout(self::TIMEOUT_SECONDS)
+            ->put($this->baseUrl.'/api/domains/content', [
+                'updated_by' => $updatedBy,
+                'items' => $items,
+            ]);
+    }
+
+    private function http(): PendingRequest
+    {
+        return Http::baseUrl($this->baseUrl)
+            ->withHeaders([
+                'Master' => $this->masterToken,
+            ])
+            ->acceptJson()
+            ->timeout(self::TIMEOUT_SECONDS)
+            ->retry(self::RETRY_TIMES, self::RETRY_SLEEP_MS)
+            ->throw();
+    }
+}

@@ -13,8 +13,7 @@ return new class extends Migration
 
             $table->unsignedBigInteger('domain_id')->unique();
 
-            $table->unsignedBigInteger('created_by_main_user_id');
-            $table->unsignedBigInteger('updated_by_main_user_id')->nullable();
+            $table->unsignedBigInteger('last_written_by_user_id');
 
             $table->longText('content');
 

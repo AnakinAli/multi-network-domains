@@ -11,9 +11,7 @@ return new class extends Migration
         Schema::create('domain_contents', function (Blueprint $table) {
             $table->id();
 
-            $table->foreignId('domain_id')
-                ->constrained()
-                ->cascadeOnDelete();
+            $table->unsignedBigInteger('domain_id')->unique();
 
             $table->unsignedBigInteger('created_by_main_user_id');
             $table->unsignedBigInteger('updated_by_main_user_id')->nullable();
@@ -22,10 +20,7 @@ return new class extends Migration
 
             $table->timestamps();
 
-            $table->unique([
-                'domain_id',
-                'created_by_main_user_id',
-            ]);
+            $table->foreign('domain_id')->references('id')->on('domains')->cascadeOnDelete();
         });
     }
 
